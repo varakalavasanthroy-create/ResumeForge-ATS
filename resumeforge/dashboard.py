@@ -855,6 +855,7 @@ HTML = r"""<!doctype html>
         el("cohorts").textContent = JSON.stringify(data.summary.analytics, null, 2);
         el("outcomes").replaceChildren();
         for (const [name, metric] of Object.entries(data.summary.analytics.overall)) {
+          if (typeof metric !== "object" || metric === null) continue;
           const row = document.createElement("tr");
           for (const value of [name, metric.successes, metric.known, metric.unknown,
             metric.observed_rate === null ? "—" : number(metric.observed_rate * 100) + "%"]) {

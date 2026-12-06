@@ -50,7 +50,13 @@ def main():
                 page.on("request", lambda request: requests.append(request.url))
                 try:
                     page.goto(base_url)
-                    page.locator("#r").fill("Synthetic applicant\nPython")
+                    page.locator("#resume-file").set_input_files({
+                        "name": "synthetic.txt", "mimeType": "text/plain",
+                        "buffer": b"Synthetic applicant\nPython",
+                    })
+                    page.wait_for_function(
+                        "document.getElementById('r').value === 'Synthetic applicant\\nPython'"
+                    )
                     page.locator("#j").fill("Python; FEA; SQL")
                     page.locator("summary", has_text="Career evidence").click()
                     page.locator("#e").fill(json.dumps([{
@@ -82,7 +88,7 @@ def main():
                     (output / "dashboard-smoke.json").write_text(json.dumps({
                         "synthetic": True, "browser_errors": errors,
                         "all_page_requests_loopback": True, "baseline_coverage": baseline,
-                        "selected_coverage": selected, "download_verified": True,
+                        "selected_coverage": selected, "download_verified": True, "local_file_upload_verified": True,
                     }, indent=2))
                 finally:
                     page.screenshot(path=str(output / "dashboard.png"), full_page=True)

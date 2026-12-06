@@ -7,31 +7,17 @@ STATUSES = {"verified", "exposure", "interest", "unverified", "absent"}
 
 
 def digest(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+    with Path(path).open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
 
 
 def extract(path):
+    from .ingestion import MAX_BYTES, extract_bytes
+
     p = Path(path)
-    if p.suffix.lower() == ".pdf":
-        from pypdf import PdfReader
-
-        return "\n".join(page.extract_text() or "" for page in PdfReader(p).pages)
-    if p.suffix.lower() == ".docx":
-        from docx import Document
-
-        doc = Document(str(p))
-        blocks = []
-        for block in doc.iter_inner_content():
-            if hasattr(block, "text"):
-                blocks.append(block.text)
-            elif hasattr(block, "rows"):
-                blocks.extend(
-                    " | ".join(c.text for c in row.cells) for row in block.rows
-                )
-        return "\n".join(blocks)
-    if p.suffix.lower() == ".txt":
-        return p.read_text(encoding="utf-8-sig")
-    raise ValueError("Supported formats: PDF, DOCX and TXT")
+    with p.open("rb") as source:
+        data = source.read(MAX_BYTES + 1)
+    return extract_bytes(data, p.name)["text"]
 
 
 def normalize(s):

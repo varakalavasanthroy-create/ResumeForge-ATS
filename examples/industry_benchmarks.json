@@ -1,0 +1,204 @@
+{
+  "schema": 1,
+  "synthetic": true,
+  "cases": [
+    {
+      "id": "engineering",
+      "domain": "engineering",
+      "resume": "Synthetic example\nPython",
+      "jd": "Python; FEA",
+      "facts": [
+        {
+          "id": "project",
+          "scope": "Synthetic academic project",
+          "claim": "Used finite element analysis.",
+          "status": "USER_CONFIRMED",
+          "source": "Synthetic benchmark fixture"
+        }
+      ],
+      "expected_baseline": 50,
+      "expected_best": 100
+    },
+    {
+      "id": "software",
+      "domain": "software",
+      "resume": "Synthetic example\nSQL",
+      "jd": "SQL; Python",
+      "facts": [
+        {
+          "id": "project",
+          "scope": "Synthetic academic project",
+          "claim": "Used Python.",
+          "status": "USER_CONFIRMED",
+          "source": "Synthetic benchmark fixture"
+        }
+      ],
+      "expected_baseline": 50,
+      "expected_best": 100
+    },
+    {
+      "id": "finance",
+      "domain": "finance",
+      "resume": "Synthetic example\nExcel",
+      "jd": "Excel; budgeting",
+      "facts": [
+        {
+          "id": "project",
+          "scope": "Synthetic academic project",
+          "claim": "Prepared budgeting reports.",
+          "status": "USER_CONFIRMED",
+          "source": "Synthetic benchmark fixture"
+        }
+      ],
+      "expected_baseline": 50,
+      "expected_best": 100
+    },
+    {
+      "id": "healthcare",
+      "domain": "healthcare",
+      "resume": "Synthetic example\nclinical research",
+      "jd": "clinical research; EHR",
+      "facts": [
+        {
+          "id": "project",
+          "scope": "Synthetic academic project",
+          "claim": "Used electronic health records.",
+          "status": "USER_CONFIRMED",
+          "source": "Synthetic benchmark fixture"
+        }
+      ],
+      "expected_baseline": 50,
+      "expected_best": 100
+    },
+    {
+      "id": "marketing",
+      "domain": "marketing",
+      "resume": "Synthetic example\ncommunication",
+      "jd": "communication; SEO",
+      "facts": [
+        {
+          "id": "project",
+          "scope": "Synthetic academic project",
+          "claim": "Performed search engine optimization.",
+          "status": "USER_CONFIRMED",
+          "source": "Synthetic benchmark fixture"
+        }
+      ],
+      "expected_baseline": 50,
+      "expected_best": 100
+    },
+    {
+      "id": "research",
+      "domain": "research",
+      "resume": "Synthetic example\nMATLAB",
+      "jd": "MATLAB; data analysis",
+      "facts": [
+        {
+          "id": "project",
+          "scope": "Synthetic academic project",
+          "claim": "Performed data analysis.",
+          "status": "USER_CONFIRMED",
+          "source": "Synthetic benchmark fixture"
+        }
+      ],
+      "expected_baseline": 50,
+      "expected_best": 100
+    },
+    {
+      "id": "management",
+      "domain": "management",
+      "resume": "Synthetic example\nleadership",
+      "jd": "leadership; project management",
+      "facts": [
+        {
+          "id": "project",
+          "scope": "Synthetic academic project",
+          "claim": "Performed project management.",
+          "status": "USER_CONFIRMED",
+          "source": "Synthetic benchmark fixture"
+        }
+      ],
+      "expected_baseline": 50,
+      "expected_best": 100
+    },
+    {
+      "id": "alternative",
+      "domain": "engineering",
+      "resume": "Used Creo.",
+      "jd": "SolidWorks or Creo",
+      "facts": [],
+      "expected_baseline": 100,
+      "expected_best": 100
+    },
+    {
+      "id": "interest-only",
+      "domain": "software",
+      "resume": "Interested in Python training.",
+      "jd": "Python",
+      "facts": [],
+      "expected_baseline": 0,
+      "expected_best": 0
+    },
+    {
+      "id": "unknown-eligibility",
+      "domain": "research",
+      "resume": "Used Python.",
+      "jd": "Python required.\nMandatory license required.",
+      "facts": [],
+      "expected_baseline": 100,
+      "expected_best": 100,
+      "manifest": {
+        "requirements": [
+          {
+            "id": "python",
+            "jd_quote": "Python",
+            "aliases": [
+              "Python"
+            ],
+            "evidence_status": "verified",
+            "evidence_note": "Synthetic project"
+          }
+        ],
+        "eligibility": [
+          {
+            "id": "license",
+            "jd_quote": "Mandatory license required.",
+            "status": "unknown"
+          }
+        ]
+      },
+      "expected_eligibility": "unknown"
+    },
+    {
+      "id": "failed-eligibility",
+      "domain": "healthcare",
+      "resume": "Used EHR.",
+      "jd": "EHR required.\nRegistered Nurse certification mandatory.",
+      "facts": [],
+      "expected_baseline": 100,
+      "expected_best": 100,
+      "manifest": {
+        "requirements": [
+          {
+            "id": "ehr",
+            "jd_quote": "EHR",
+            "aliases": [
+              "EHR"
+            ],
+            "evidence_status": "verified",
+            "evidence_note": "Synthetic records workflow"
+          }
+        ],
+        "eligibility": [
+          {
+            "id": "cert",
+            "jd_quote": "Registered Nurse certification mandatory.",
+            "status": "fail",
+            "evidence_note": "Synthetic candidate has no certification"
+          }
+        ]
+      },
+      "expected_eligibility": "fail"
+    }
+  ]
+}

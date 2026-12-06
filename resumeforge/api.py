@@ -21,7 +21,7 @@ class Inputs(BaseModel):
     resume: str = Field(min_length=1, max_length=100000)
     jd: str = Field(min_length=1, max_length=50000)
     evidence: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
-    config: dict[str, float | int] = Field(default_factory=dict)
+    config: dict[str, float | int | str] = Field(default_factory=dict)
 
 
 @app.middleware("http")

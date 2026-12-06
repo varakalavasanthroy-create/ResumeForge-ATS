@@ -38,7 +38,7 @@ def main():
                         ready = response.status == 200
                     if ready:
                         break
-                except URLError:
+                except (URLError, ConnectionError, TimeoutError):
                     time.sleep(0.1)
             if not ready:
                 raise RuntimeError("Synthetic dashboard server did not start")

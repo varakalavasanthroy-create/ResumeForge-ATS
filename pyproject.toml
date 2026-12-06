@@ -8,7 +8,7 @@ requires-python = ">=3.11"
 description = "Local, evidence-constrained resume tailoring"
 readme = "README.md"
 license = "MIT"
-dependencies = ["pypdf>=6.10,<7", "python-docx>=1.2,<2", "fastapi>=0.120,<1", "uvicorn>=0.32,<1", "Pillow>=11,<14"]
+dependencies = ["pypdf>=6.10,<8", "python-docx>=1.2,<2", "fastapi>=0.120,<1", "uvicorn>=0.32,<1", "Pillow>=11,<14"]
 [project.optional-dependencies]
 quality = ["pip-audit>=2.10,<3", "bandit>=1.9,<2", "mypy>=1.18,<2", "detect-secrets>=1.5,<2"]
 browser = ["playwright>=1.50,<2"]

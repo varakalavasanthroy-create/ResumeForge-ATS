@@ -65,7 +65,10 @@ def read_analytics(db):
                  "SELECT payload FROM entries WHERE kind='Application' ORDER BY rowid")
         latest = {}
         for payload, in conn.execute(query):
-            record = Application.model_validate_json(payload)
+            try:
+                record = Application.model_validate_json(payload)
+            except ValueError as exc:
+                raise ValueError("Invalid application record in journal") from exc
             latest[application_key(record)] = record
         return summarize(latest.values())
     except sqlite3.Error as exc:

@@ -33,7 +33,10 @@ def read_progress(db):
     return {"status": status,
             "policy": policy, "round": state["round"], "candidates": len(history),
             "accepted_improvements": accepted, "other_candidates": len(history) - accepted,
-            "best_optimization_index": best, "target": limits.get("target"),
+            "best_optimization_index": best,
+            "baseline_coverage": state["baseline"].get("internal_index"),
+            "best_coverage": state.get("selected", {}).get("objectives", {}).get("coverage", best),
+            "target": limits.get("target"),
             "evaluations": state.get("evaluations"), "pareto_size": len(state.get("pareto", [])),
             "elapsed_seconds": state.get("elapsed"), "stop_reason": state.get("stop"),
             "external_target_verified": False}

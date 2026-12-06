@@ -25,8 +25,8 @@ def main():
                        cwd=root, env=environment, check=True, timeout=300)
         subprocess.run([
             str(python), "-I", "-c",
-            "import resumeforge, sys; from pathlib import Path; "
-            "assert Path(resumeforge.__file__).resolve().is_relative_to(Path(sys.prefix))",
+            ("import resumeforge, sys; from pathlib import Path; "
+             "assert Path(resumeforge.__file__).resolve().is_relative_to(Path(sys.prefix))"),
         ], cwd=root, env=environment, check=True, timeout=30)
         result = subprocess.run([
             str(cli), "optimize", "--resume", str(source / "examples/resume.txt"),

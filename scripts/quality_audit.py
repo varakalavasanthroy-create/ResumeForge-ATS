@@ -127,6 +127,9 @@ def main():
     root = Path("artifacts")
     root.mkdir(exist_ok=True)
     inventory = runtime_inventory()
+    permissive = {"MIT", "MIT License", "BSD-3-Clause", "Apache-2.0", "PSF-2.0", "MIT-CMU"}
+    unreviewed_licenses = [item["name"] for item in inventory
+                           if item["license_metadata"] not in permissive]
     (root / "runtime-licenses.json").write_text(json.dumps(inventory, indent=2), encoding="utf-8")
     mypy = run(["mypy", "--ignore-missing-imports", "--check-untyped-defs", "resumeforge"],
                root / "mypy.txt")
@@ -163,6 +166,7 @@ def main():
               "bandit_report_status": bandit.returncode, "bandit_high_status": high.returncode,
               "secret_scan_status": secrets.returncode, "secret_findings": summary,
               "unreviewed_secret_findings": unreviewed,
+              "unreviewed_runtime_licenses": unreviewed_licenses,
               "scope": "Current tracked source and installed QA environment; no private data"}
     (root / "quality-summary.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print("QUALITY_SUMMARY=" + json.dumps(report))
@@ -170,7 +174,7 @@ def main():
     print("TYPECHECK_RESULT=" + json.dumps(mypy.stdout + mypy.stderr))
     static = json.loads((root / "bandit.json").read_text())
     print("BANDIT_COUNTS=" + json.dumps(static.get("metrics", {}).get("_totals", {})))
-    if mypy.returncode or audit.returncode or high.returncode or secrets.returncode or unreviewed:
+    if mypy.returncode or audit.returncode or high.returncode or secrets.returncode or unreviewed or unreviewed_licenses:
         raise SystemExit(1)
 
 

@@ -58,9 +58,7 @@ async def local_requests(request: Request, call_next):
     from starlette.responses import PlainTextResponse
 
     if request.method in {"POST", "DELETE"}:
-        if request.headers.get("origin") not in (
-            None, "http://localhost:8000", "http://127.0.0.1:8000"
-        ):
+        if request.headers.get("origin") not in (None, str(request.base_url).rstrip("/")):
             return PlainTextResponse("Foreign origin", status_code=403)
         if request.method == "POST":
             size = request.headers.get("content-length", "")

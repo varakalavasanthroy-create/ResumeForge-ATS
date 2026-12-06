@@ -1,6 +1,7 @@
 """Bounded local optimization jobs with private persistent inputs and checkpoints."""
 import hashlib
 import json
+import os
 import re
 import shutil
 import threading
@@ -20,42 +21,73 @@ class CapacityError(ValueError):
     pass
 
 
+def storage_lease(root):
+    lease = (root / "service.lock").open("a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            if lease.tell() == 0:
+                lease.write(b"0")
+                lease.flush()
+            lease.seek(0)
+            msvcrt.locking(lease.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(lease.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as exc:
+        lease.close()
+        raise CapacityError("Job storage is already in use by another process") from exc
+    return lease
+
+
+def file_hash(path):
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
 class JobManager:
     def __init__(self, root, runner=optimize, workers=1, queue_size=1, retained=20):
         if not 1 <= workers <= 4 or not 0 <= queue_size <= 10 or not 1 <= retained <= 100:
             raise ValueError("Invalid local worker limits")
         self.root = Path(root)
         self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.lease = storage_lease(self.root)
         self.runner = runner
         self.lock = threading.RLock()
         self.records = {}
         self.closed = False
         self.retained = retained
         self.capacity = threading.BoundedSemaphore(workers + queue_size)
-        for directory in sorted(self.root.iterdir()):
-            if not re.fullmatch(r"[0-9a-f]{32}", directory.name) or directory.is_symlink():
-                continue
-            if not (directory / "state.json").is_file():
-                continue
-            record = json.loads((directory / "state.json").read_text())
-            if record.get("id") != directory.name or record.get("schema") != 1:
-                raise ValueError("Invalid local job metadata")
-            Config(**record["config"])
-            record["control"] = None
-            if record["status"] in ACTIVE:
-                record["status"] = "cancelled" if record["status"] == "cancel_requested" else "paused"
-                record["error"] = "Execution interrupted; checkpoint retained"
-            self.records[record["id"]] = record
-            self._save(record)
-        if len(self.records) > retained:
-            raise CapacityError("Stored jobs exceed the configured retention limit")
-        self.executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="resumeforge")
+        try:
+            for directory in sorted(self.root.iterdir()):
+                if not re.fullmatch(r"[0-9a-f]{32}", directory.name) or directory.is_symlink():
+                    continue
+                if not (directory / "state.json").is_file():
+                    continue
+                record = json.loads((directory / "state.json").read_text())
+                if record.get("id") != directory.name or record.get("schema") != 1:
+                    raise ValueError("Invalid local job metadata")
+                Config(**record["config"])
+                record["control"] = None
+                record.setdefault("artifact_sha256", {})
+                if record["status"] in ACTIVE:
+                    record["status"] = "cancelled" if record["status"] == "cancel_requested" else "paused"
+                    record["error"] = "Execution interrupted; checkpoint retained"
+                self.records[record["id"]] = record
+                self._save(record)
+            if len(self.records) > retained:
+                raise CapacityError("Stored jobs exceed the configured retention limit")
+            self.executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="resumeforge")
+    
+        except Exception:
+            self.lease.close()
+            raise
 
     def _path(self, job_id, name):
         return self.root / job_id / name
 
     def _save(self, record):
-        keys = ("id", "status", "config", "input_sha256", "created_at", "error")
+        keys = ("id", "status", "config", "input_sha256", "created_at", "error", "artifact_sha256")
         state = {key: record[key] for key in keys}
         state["schema"] = 1
         self._atomic(self._path(record["id"], "state.json"), json.dumps(state))
@@ -63,7 +95,7 @@ class JobManager:
     @staticmethod
     def _atomic(path, text):
         temporary = path.with_name(path.name + ".tmp")
-        temporary.write_text(text, encoding="utf-8")
+        temporary.write_bytes(text.encode("utf-8"))
         temporary.replace(path)
 
     def _payload(self, record):
@@ -95,18 +127,21 @@ class JobManager:
             job_id = uuid.uuid4().hex
             record = {"id": job_id, "status": "queued", "config": asdict(config),
                       "input_sha256": hashlib.sha256(raw).hexdigest(),
-                      "created_at": time.time(), "error": None, "control": None}
+                      "created_at": time.time(), "error": None, "control": None, "artifact_sha256": {}}
             directory = self.root / job_id
+            created = False
             try:
                 directory.mkdir(mode=0o700)
+                created = True
                 with (directory / "input.json").open("xb") as target:
                     target.write(raw)
                 self.records[job_id] = record
                 self._save(record)
                 self.executor.submit(self._run, job_id, False)
             except Exception:
-                self.records.pop(job_id, None)
-                if directory.exists():
+                if self.records.get(job_id) is record:
+                    del self.records[job_id]
+                if created and directory.exists():
                     shutil.rmtree(directory)
                 self.capacity.release()
                 raise
@@ -127,12 +162,17 @@ class JobManager:
             result = self.runner(payload["resume"], payload["jd"], payload["evidence"],
                                  Config(**record["config"]), self._path(job_id, "checkpoint.sqlite"),
                                  control=lambda: self._control(job_id), resume=resume)
+            report_text = json.dumps(result, indent=2)
             self._atomic(self._path(job_id, "best.txt"), result["text"])
-            self._atomic(self._path(job_id, "report.json"), json.dumps(result, indent=2))
+            self._atomic(self._path(job_id, "report.json"), report_text)
             with self.lock:
                 record["status"] = {"Paused": "paused", "Cancelled": "cancelled"}.get(
                     result["stop"], "completed")
                 record["error"] = None
+                record["artifact_sha256"] = {
+                    "resume": hashlib.sha256(result["text"].encode()).hexdigest(),
+                    "report": hashlib.sha256(report_text.encode()).hexdigest(),
+                }
                 self._save(record)
         except Exception:
             with self.lock:
@@ -206,8 +246,11 @@ class JobManager:
             if kind not in names:
                 raise ValueError("Unknown artifact")
             path = self._path(job_id, names[kind])
-            if not path.is_file():
-                raise FileNotFoundError("No exported version yet")
+            expected = record["artifact_sha256"].get(kind)
+            if not path.is_file() or expected is None:
+                raise FileNotFoundError("No verified exported version yet")
+            if file_hash(path) != expected:
+                raise ValueError("Exported artifact integrity mismatch")
             return path
 
     def comparison(self, job_id):
@@ -234,11 +277,11 @@ class JobManager:
                 raise ValueError("Unknown version")
             text = render(payload["resume"], result["versions"][version], validate(payload["evidence"]))
             path = self._path(job_id, f"version-{version}.txt")
-            if path.exists() and path.read_text() != text:
+            if path.exists() and file_hash(path) != hashlib.sha256(text.encode()).hexdigest():
                 raise ValueError("Version export integrity mismatch")
             if not path.exists():
-                with path.open("x") as target:
-                    target.write(text)
+                with path.open("xb") as target:
+                    target.write(text.encode())
             return path
 
     def delete(self, job_id):
@@ -256,3 +299,4 @@ class JobManager:
                 if record["status"] in ACTIVE and record["control"] != "cancel":
                     record["control"] = "pause"
         self.executor.shutdown(wait=True)
+        self.lease.close()

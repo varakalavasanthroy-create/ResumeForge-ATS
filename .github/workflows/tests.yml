@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
@@ -26,6 +28,9 @@ jobs:
           retention-days: 14
       - run: ruff check .
       - run: python -m build
+      - name: Verify built wheel user entry points
+        if: matrix.python == '3.12'
+        run: python scripts/installed_smoke.py
       - run: docker build -t resumeforge .
       - name: Verify container job persistence
         if: matrix.python == '3.12'

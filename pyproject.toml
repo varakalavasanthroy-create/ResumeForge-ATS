@@ -13,8 +13,14 @@ dependencies = ["pypdf>=6.10,<7", "python-docx>=1.2,<2", "fastapi>=0.120,<1", "u
 quality = ["pip-audit>=2.10,<3", "bandit>=1.9,<2", "mypy>=1.18,<2", "detect-secrets>=1.5,<2"]
 browser = ["playwright>=1.50,<2"]
 semantic = ["sentence-transformers>=3,<6"]
-dev = ["pytest>=8,<10","pytest-cov","ruff","httpx"]
+dev = ["pytest>=8,<10","pytest-cov>=7", "coverage>=7.10","ruff","httpx"]
 [project.scripts]
 resumeforge = "resumeforge.cli:main"
 [tool.setuptools.packages.find]
 include = ["resumeforge*"]
+
+[tool.coverage.run]
+source = ["resumeforge"]
+patch = ["subprocess"]
+relative_files = true
+branch = true

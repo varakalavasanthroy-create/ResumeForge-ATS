@@ -12,3 +12,7 @@ reports/
 build/
 dist/
 *.sqlite*
+.mypy_cache/
+.coverage.*
+htmlcov/
+artifacts/

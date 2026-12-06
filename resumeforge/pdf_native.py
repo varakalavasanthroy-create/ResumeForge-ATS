@@ -128,7 +128,15 @@ def native_edit(source, destination, old, fact):
     writer.write(output)
     revised = output.getvalue()
     parsed = PdfReader(io.BytesIO(revised), strict=True)
-    _, after = runs(parsed.pages[0])
+    after_stream, after = runs(parsed.pages[0])
+    if [r["box"] for r in after] != [r["box"] for r in items]:
+        raise ValueError("Text origin or width changed")
+    if len(after_stream.operations) != len(stream.operations) or any(
+        before != after_op for i, (before, after_op) in enumerate(
+            zip(stream.operations, after_stream.operations, strict=True)
+        ) if i != hit["index"]
+    ):
+        raise ValueError("Unapproved content stream change")
     expected = [new if r["text"] == old else r["text"] for r in items]
     if [r["text"] for r in after] != expected or list(page.mediabox) != list(reader.pages[0].mediabox):
         raise ValueError("Structural verification failed")

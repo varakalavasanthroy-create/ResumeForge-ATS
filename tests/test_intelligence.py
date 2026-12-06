@@ -150,3 +150,53 @@ def test_semantic_cli_entry_point_offline(tmp_path, monkeypatch, capsys):
                        "--jd", str(jd), "--model", "mock-only"])
     main()
     assert json.loads(capsys.readouterr().out)["matches"][0]["cosine_similarity"] == 1
+
+
+def test_cache_eviction_preserves_active_old_inputs():
+    class ConstantEncoder:
+        def encode(self, texts):
+            return [[1, 0] for _ in texts]
+
+    matcher = SemanticMatcher(ConstantEncoder())
+    for batch in range(4):
+        statements = [f"Statement {batch}-{i}" for i in range(100)]
+        result = matcher.compare(statements, ["Anchor requirement"])
+        assert result["matches"][0]["cosine_similarity"] == 1
+        assert len(matcher.cache) <= 256
+
+
+@pytest.mark.parametrize("status", [200, 302, 500])
+def test_direct_http_transport_and_no_redirects(monkeypatch, status):
+    observed = []
+
+    class Response:
+        def __init__(self):
+            self.status = status
+
+        def read(self, limit):
+            assert limit == 4_000_001
+            return b'{"embeddings": [[1, 0]]}'
+
+    class Connection:
+        def __init__(self, host, port, timeout):
+            observed.append((host, port, timeout))
+
+        def request(self, method, route, body, headers):
+            observed.append((method, route, json.loads(body)))
+
+        def getresponse(self):
+            return Response()
+
+        def close(self):
+            observed.append("closed")
+
+    monkeypatch.setattr("resumeforge.intelligence.http.client.HTTPConnection", Connection)
+    adapter = Ollama("local-model")
+    if status == 200:
+        assert adapter._post("/api/embed", {"input": ["Synthetic"]})["embeddings"] == [[1, 0]]
+    else:
+        with pytest.raises(ValueError):
+            adapter._post("/api/embed", {"input": ["Synthetic"]})
+    assert observed[0] == ("127.0.0.1", 11434, 30)
+    assert observed[-1] == "closed"
+    assert len(observed) == 3

@@ -1,0 +1,120 @@
+{
+  "synthetic": true,
+  "external_scores": [],
+  "paid_calls": 0,
+  "source_authenticity_verified": false,
+  "models": {
+    "sentence_transformers": {
+      "id": "sentence-transformers/all-MiniLM-L6-v2",
+      "revision": "1110a243fdf4706b3f48f1d95db1a4f5529b4d41",
+      "weights_sha256": "53aa51172d142c89d9012cce15ae4d6cc0ca6895895114379cacb4fab128d9db",
+      "license": "Apache-2.0",
+      "local_files_only": true,
+      "device": "cpu"
+    },
+    "ollama": {
+      "version": {
+        "version": "0.40.21"
+      },
+      "container_digests": [
+        "ollama/ollama@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd"
+      ],
+      "installed": {
+        "models": [
+          {
+            "name": "qwen2.5:0.5b",
+            "model": "qwen2.5:0.5b",
+            "modified_at": "2026-12-06T13:39:44.69035319Z",
+            "size": 397821319,
+            "digest": "a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "qwen2",
+              "families": [
+                "qwen2"
+              ],
+              "parameter_size": "494.03M",
+              "quantization_level": "Q4_K_M",
+              "context_length": 32768,
+              "embedding_length": 896,
+              "runner": "ggml"
+            },
+            "capabilities": [
+              "completion",
+              "tools"
+            ]
+          },
+          {
+            "name": "all-minilm:latest",
+            "model": "all-minilm:latest",
+            "modified_at": "2026-12-06T13:39:40.887309067Z",
+            "size": 45960996,
+            "digest": "1b226e2802dbb772b5fc32a58f103ca1804ef7501331012de126ab22f67475ef",
+            "details": {
+              "parent_model": "",
+              "format": "gguf",
+              "family": "bert",
+              "families": [
+                "bert"
+              ],
+              "parameter_size": "23M",
+              "quantization_level": "F16",
+              "context_length": 512,
+              "embedding_length": 384,
+              "runner": "ggml"
+            },
+            "capabilities": [
+              "embedding"
+            ]
+          }
+        ]
+      },
+      "cloud_disabled": true,
+      "embedding_license": "Apache-2.0",
+      "chat_license": "Apache-2.0"
+    }
+  },
+  "sentence_transformers": {
+    "suggestion_only": true,
+    "external_scores": [],
+    "matches": [
+      {
+        "requirement": "Develop Python software.",
+        "statement": "Built Python data pipelines.",
+        "cosine_similarity": 0.5483086859858217,
+        "factual_support_verified": false
+      }
+    ],
+    "input_sha256": "547525a0b0323d00a9aef445cb5fa20a8948fcff95d1cca38108980fd65cafa1"
+  },
+  "ollama_embeddings": {
+    "suggestion_only": true,
+    "external_scores": [],
+    "matches": [
+      {
+        "requirement": "Develop Python software.",
+        "statement": "Built Python data pipelines.",
+        "cosine_similarity": 0.5484554982866243,
+        "factual_support_verified": false
+      }
+    ],
+    "input_sha256": "547525a0b0323d00a9aef445cb5fa20a8948fcff95d1cca38108980fd65cafa1"
+  },
+  "ollama_selection": {
+    "evidence_ids": [
+      "python"
+    ],
+    "text": "Synthetic candidate\n\nSelected evidence\nSynthetic project — Built Python data pipelines.",
+    "model": "qwen2.5:0.5b",
+    "source_authenticity_verified": false,
+    "suggestion_only": true
+  },
+  "elapsed_seconds": 64.48,
+  "versions": {
+    "sentence-transformers": "5.7.0",
+    "transformers": "5.26.0",
+    "torch": "2.15.0+cpu",
+    "huggingface-hub": "2.6.0"
+  }
+}

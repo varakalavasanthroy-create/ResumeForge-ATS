@@ -30,9 +30,8 @@ def request(port, route, payload=None, timeout=30):
 def main():
     if os.environ.get("RESUMEFORGE_LIVE_SYNTHETIC") != "1":
         raise SystemExit("Set RESUMEFORGE_LIVE_SYNTHETIC=1 for explicit public model downloads")
-    from huggingface_hub import HfApi, snapshot_download
-
     import torch
+    from huggingface_hub import snapshot_download
 
     torch.set_num_threads(1)
     started = time.monotonic()
@@ -41,7 +40,7 @@ def main():
     report = {"synthetic": True, "external_scores": [], "paid_calls": 0,
               "source_authenticity_verified": False, "models": {}}
     model_id = "sentence-transformers/all-MiniLM-L6-v2"
-    revision = HfApi(token=False).model_info(model_id).sha
+    revision = "1110a243fdf4706b3f48f1d95db1a4f5529b4d41"
     with tempfile.TemporaryDirectory(prefix="resumeforge-model-") as folder:
         path = snapshot_download(
             model_id, revision=revision, token=False, local_dir=folder,
@@ -59,15 +58,15 @@ def main():
             "weights_sha256": hashlib.sha256(weights.read_bytes()).hexdigest(),
             "license": "Apache-2.0", "local_files_only": True, "device": "cpu",
         }
-    subprocess.run(["docker", "pull", "ollama/ollama:latest"], check=True, timeout=600)
+    subprocess.run(["docker", "pull", "ollama/ollama@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd"], check=True, timeout=600)
     digest = json.loads(subprocess.check_output([
-        "docker", "image", "inspect", "ollama/ollama:latest", "--format", "{{json .RepoDigests}}"
+        "docker", "image", "inspect", "ollama/ollama@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd", "--format", "{{json .RepoDigests}}"
     ], text=True))
     container = subprocess.check_output([
         "docker", "run", "-d", "--cpus", "2", "--memory", "3g",
         "-p", "127.0.0.1::11434", "-e", "OLLAMA_NO_CLOUD=1",
         "-e", "OLLAMA_NUM_PARALLEL=1", "-e", "OLLAMA_MAX_LOADED_MODELS=1",
-        "ollama/ollama:latest",
+        "ollama/ollama@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd",
     ], text=True).strip()
     try:
         port = int(subprocess.check_output([

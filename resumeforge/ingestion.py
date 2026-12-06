@@ -86,7 +86,7 @@ def extract_bytes(data, filename):
     try:
         result = subprocess.run(
             [sys.executable, "-m", "resumeforge.ingestion", "--worker", suffix],
-            input=data, capture_output=True, timeout=12,
+            check=False, input=data, capture_output=True, timeout=12,
         )
         if result.returncode or len(result.stdout) > 1_500_000:
             raise ValueError("Document extraction rejected or exceeded its resource budget")

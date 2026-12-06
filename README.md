@@ -60,6 +60,10 @@ The separate `python -m resumeforge.pdf_native` CLI supports narrow, text-only s
 
 Use `python -m resumeforge.intelligence semantic` with an explicitly installed local embedding model, or `select` with an installed local Ollama chat model and your evidence ledger. See [local model setup and boundaries](docs/LOCAL_MODELS.md). Sentence Transformers is an optional dependency and loads existing local model directories. Similarity scores and model selections are suggestions. Evidence validation remains authoritative. Default tests use offline mocks and perform no model downloads.
 
+## Multi-objective search and progress
+
+Use `resumeforge optimize --policy multiobjective` with your normal resume, JD, evidence and output arguments to enable weighted coverage, readability and brevity objectives. Inspect the separate metrics and Pareto history in the report. Read committed progress with `resumeforge progress --checkpoint private/multi/checkpoint.sqlite`. See [objective formulas, budgets and checkpoint compatibility](docs/MULTIOBJECTIVE.md). Coverage-only search stays the default.
+
 ## Documents and privacy
 TXT, native text PDF and DOCX are supported CLI inputs. Image-only files require separate review. Strict binary mode returns the identical original file, with no native text-stream edits. Explicit text mode produces TXT. Keep confidential inputs and outputs in your own access-controlled directory. CLI databases and reports contain plaintext. Delete the private run directory when you finish. The app sends no resumes to third-party services. Run it as a single-user loopback service.
 

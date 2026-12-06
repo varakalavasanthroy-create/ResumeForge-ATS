@@ -95,6 +95,8 @@ def create_job(data: Inputs):
         raise HTTPException(429, "Local job capacity reached") from exc
     except (ValueError, TypeError, KeyError) as exc:
         raise HTTPException(422, "Invalid job input, evidence or configuration") from exc
+    except OSError as exc:
+        raise HTTPException(503, "Local job storage operation failed") from exc
 
 
 @app.get("/jobs")
@@ -136,6 +138,8 @@ def download_job(job_id: str, kind: Literal["resume", "report"]):
         raise HTTPException(404, "Verified artifact is unavailable") from exc
     except ValueError as exc:
         raise HTTPException(409, "Artifact integrity verification failed") from exc
+    except OSError as exc:
+        raise HTTPException(503, "Local artifact storage is unavailable") from exc
 
 
 @app.get("/jobs/{job_id}/comparison")
@@ -146,6 +150,8 @@ def comparison(job_id: str):
         raise HTTPException(404, "Comparison is unavailable") from exc
     except ValueError as exc:
         raise HTTPException(409, "Input or artifact integrity verification failed") from exc
+    except OSError as exc:
+        raise HTTPException(503, "Local comparison storage is unavailable") from exc
 
 
 @app.post("/jobs/{job_id}/versions/{version}")
@@ -171,6 +177,8 @@ def delete_job(job_id: str):
         raise HTTPException(404, "Unknown job") from exc
     except ValueError as exc:
         raise HTTPException(409, "Stop the job before deleting its private files") from exc
+    except OSError as exc:
+        raise HTTPException(503, "Local deletion could not complete; retry is safe") from exc
 
 
 @app.get("/", response_class=HTMLResponse)

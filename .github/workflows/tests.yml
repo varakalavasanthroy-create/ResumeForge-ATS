@@ -13,6 +13,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: pip install '.[dev]' build
       - run: python -m pytest -q --cov=resumeforge
       - run: ruff check .

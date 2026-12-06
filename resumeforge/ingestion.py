@@ -89,7 +89,7 @@ def extract_bytes(data, filename):
             check=False, input=data, capture_output=True, timeout=12,
         )
         if result.returncode or len(result.stdout) > 1_500_000:
-            raise ValueError("Document extraction rejected or exceeded its resource budget")
+            raise ValueError(f"Document extraction rejected (worker status {result.returncode})")
         report = json.loads(result.stdout)
         if report["input_sha256"] != hashlib.sha256(data).hexdigest():
             raise ValueError("Extraction input integrity mismatch")
@@ -109,6 +109,10 @@ def worker():
             resource.setrlimit(resource.RLIMIT_CPU, (8, 8))
         report = parse(sys.stdin.buffer.read(MAX_BYTES + 1), sys.argv[2])
         sys.stdout.write(json.dumps(report, ensure_ascii=False))
+    except MemoryError:
+        raise SystemExit(3) from None
+    except ImportError:
+        raise SystemExit(4) from None
     except Exception:  # noqa: BLE001 -- Worker boundary never emits private document errors.
         raise SystemExit(2) from None
 

@@ -126,6 +126,12 @@ def test_sentence_model_is_explicit_and_offline(tmp_path):
             return [[1, 0]]
 
     class Model:
+        max_seq_length = 256
+
+        def tokenizer(self, texts, **kwargs):
+            assert kwargs["truncation"] is False
+            return {"input_ids": [[1, 2] for _ in texts]}
+
         def encode(self, texts, **kwargs):
             assert kwargs["batch_size"] == 8
             return Values()
@@ -200,3 +206,31 @@ def test_direct_http_transport_and_no_redirects(monkeypatch, status):
     assert observed[0] == ("127.0.0.1", 11434, 30)
     assert observed[-1] == "closed"
     assert len(observed) == 3
+
+
+def test_sentence_input_truncation_is_rejected_before_embedding(tmp_path):
+    class Model:
+        max_seq_length = 2
+
+        def tokenizer(self, texts, **kwargs):
+            return {"input_ids": [[1, 2, 3] for _ in texts]}
+
+        def encode(self, *args, **kwargs):
+            raise AssertionError("Oversized source must never be silently truncated")
+
+    adapter = SentenceEmbeddings(tmp_path, factory=lambda *args, **kwargs: Model())
+    with pytest.raises(ValueError, match="token limit"):
+        adapter.encode(["Synthetic input"])
+
+
+def test_ollama_selection_requests_validated_structured_schema():
+    def transport(route, payload):
+        if route == "/api/show":
+            return {}
+        assert payload["format"]["additionalProperties"] is False
+        assert payload["format"]["required"] == ["evidence_ids"]
+        return {"done": True, "message": {"content": '{"evidence_ids": ["one"]}'}}
+
+    assert Ollama("local-model", transport=transport).select("Original", "Python", facts())[
+        "evidence_ids"
+    ] == ["one"]

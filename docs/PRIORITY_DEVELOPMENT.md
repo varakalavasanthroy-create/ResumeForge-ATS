@@ -1,11 +1,11 @@
 # Priority development checkpoint
 
-P0 context detection is in progress. The optimizer now excludes conservative negation, limited exposure and training-interest contexts, records classification reasons, and rejects instruction-like evidence before rendering. These rules cannot establish factual truth, detect every contradiction or authenticate evidence. Existing originals remain subject to user review.
+P0 source support now checks exact cited spans, UTF-8 source text SHA-256, scope and explicit contradiction references or structured conflicting values. Self-attested records retain their status. Arbitrary natural-language contradiction detection and source authenticity verification remain open.
 
-P0 native PDF editing remains pending. Current strict mode exports byte-identical input. Implementing edits requires restricted font/encoding/operator support plus an independent renderer and extraction oracle with synthetic fixtures.
+P0 native PDF support now includes a separate CLI for text-only, single-page standard-Courier Tj and single-string TJ content. Equal-width replacements require source citations and the correct preceding scope. Independent Poppler text and render comparisons plus operator/origin checks reject regressions. Embedded subsets, graphical layouts, arbitrary fonts and automatic optimizer integration remain open. See SOURCE_AND_PDF.md for usage and limits.
 
-P1 work remains pending for embedding inference, Ollama and cloud adapters, multi-objective search and authorized checker automation. Manual external measurements remain available.
+P1 embedding inference, local/cloud model adapters, multi-objective search and live authorized checker interfaces remain pending. Manual checker measurements remain available.
 
-P2 work remains pending for the advanced live dashboard, benchmark expansion, release and package publishing. P3 controlled outcome analytics and real-world evaluation remain pending.
+P2 live dashboard, broader benchmark datasets, tagged release and package publication remain pending. P3 real-world evaluation and controlled conversion analytics remain pending.
 
-Development environment currently permits filesystem reads only and disallows escalation. Changes are staged on a GitHub development branch and validated through Actions. Model downloads, local package changes, document fixture creation and local integration runs require a writable execution environment. Private data must stay outside public fixtures.
+The execution session provides read-only filesystem access and disallows escalation. GitHub connector edits and GitHub Actions support remote implementation and synthetic validation. Private resumes and job descriptions were not accessed. The next verification gate is the full Python 3.11–3.13 CI matrix, package build and Docker build for this branch.

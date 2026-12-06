@@ -35,7 +35,7 @@ def runtime_inventory():
 
 
 def run(command, output=None):
-    result = subprocess.run(command, text=True, capture_output=True, timeout=300)
+    result = subprocess.run(command, check=False, text=True, capture_output=True, timeout=300)
     if output is not None:
         Path(output).write_text(result.stdout + result.stderr, encoding="utf-8")
     return result

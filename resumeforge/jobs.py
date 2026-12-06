@@ -265,7 +265,7 @@ class JobManager:
             lines = difflib.unified_diff(
                 payload["resume"].splitlines(keepends=True), revised.splitlines(keepends=True),
                 fromfile="original", tofile="selected")
-            diff = "".join(line if line.endswith("\\n") else line + "\\n\\\\ No newline at end of file\\n"
+            diff = "".join(line if line.endswith("\n") else line + "\n\\ No newline at end of file\n"
                            for line in lines)
             return {"original": payload["resume"], "optimized": revised, "diff": diff}
 
@@ -293,7 +293,9 @@ class JobManager:
             record = self.records[job_id]
             if record["status"] in ACTIVE:
                 raise ValueError("Stop the job before deleting its private files")
-            shutil.rmtree(self.root / job_id)
+            directory = self.root / job_id
+            if directory.exists():
+                shutil.rmtree(directory)
             del self.records[job_id]
 
     def shutdown(self):

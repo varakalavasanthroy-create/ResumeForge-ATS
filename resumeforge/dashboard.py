@@ -304,6 +304,10 @@ HTML = r"""<!doctype html>
             <small id="source-info">Optional PDF, DOCX or UTF-8 TXT, up to 5 MB. Review extracted text before optimizing.</small>
             <details>
               <summary>Career evidence</summary>
+              <div class="actions">
+                <button type="button" id="load-profile">Load saved profile</button>
+                <button type="button" id="save-profile">Save evidence profile</button>
+              </div>
               <label
                 >Evidence records in JSON<textarea id="e" rows="5">[]</textarea>
               </label>
@@ -426,6 +430,49 @@ HTML = r"""<!doctype html>
               <tbody id="history"></tbody>
             </table>
           </div>
+        </section>
+        <section class="panel" id="career">
+          <h2>Private application journal</h2>
+          <p class="muted">Self-reported outcomes stay local. Unknown results stay outside known-outcome denominators. Observed rates do not establish that a resume caused an interview.</p>
+          <div class="actions">
+            <button id="refresh-career">Refresh journal</button>
+            <button id="job-hashes">Use selected run hashes</button>
+          </div>
+          <div class="grid">
+            <label>Application record in JSON
+              <textarea id="application-record" rows="7" placeholder="Enter employer, role, date, input hashes and actual outcome flags."></textarea>
+            </label>
+            <label>Manual checker receipt in JSON
+              <textarea id="measurement-record" rows="7" placeholder="Enter an actual observed receipt with provider label, timestamp, exact hashes and evidence reference."></textarea>
+            </label>
+          </div>
+          <div class="actions">
+            <button id="save-application">Record application outcome</button>
+            <label>Checker
+              <select id="checker">
+                <option value="jobstack">Jobstack AI</option>
+                <option value="makeperfectresume">MakePerfectResume</option>
+                <option value="enhancv">Enhancv</option>
+                <option value="jobscan">Jobscan</option>
+              </select>
+            </label>
+            <button id="save-measurement">Import selected TXT receipt</button>
+          </div>
+          <p id="career-note" class="muted">No career journal loaded.</p>
+          <div class="scroll">
+            <table>
+              <thead><tr><th>Outcome</th><th>Successes</th><th>Known</th><th>Unknown</th><th>Observed rate</th></tr></thead>
+              <tbody id="outcomes"></tbody>
+            </table>
+          </div>
+          <details><summary>Application history</summary><pre id="applications"></pre></details>
+          <details><summary>External score history (manual, receipt authenticity unverified)</summary><pre id="measurements"></pre></details>
+          <details><summary>Cohorts and uncertainty intervals</summary><pre id="cohorts"></pre></details>
+          <details>
+            <summary>Delete private career data</summary>
+            <label><input type="checkbox" id="confirm-career-delete" /> I intend to delete the saved career profile and journal.</label>
+            <button id="delete-career">Delete profile and journal</button>
+          </details>
         </section>
       </main>
     </div>
@@ -800,6 +847,84 @@ HTML = r"""<!doctype html>
       }
       el("resume-file").onchange = () => extractFile("resume-file", "r");
       el("jd-file").onchange = () => extractFile("jd-file", "j");
+      let profileRevision = "";
+      async function refreshCareer() {
+        const data = await (await request("/career")).json();
+        el("applications").textContent = JSON.stringify(data.applications, null, 2);
+        el("measurements").textContent = JSON.stringify(data.summary.measurements, null, 2);
+        el("cohorts").textContent = JSON.stringify(data.summary.analytics, null, 2);
+        el("outcomes").replaceChildren();
+        for (const [name, metric] of Object.entries(data.summary.analytics.overall)) {
+          const row = document.createElement("tr");
+          for (const value of [name, metric.successes, metric.known, metric.unknown,
+            metric.observed_rate === null ? "—" : number(metric.observed_rate * 100) + "%"]) {
+            const cell = document.createElement("td");
+            cell.textContent = String(value);
+            row.append(cell);
+          }
+          el("outcomes").append(row);
+        }
+        el("career-note").textContent = data.summary.applications + " applications. Local, self-reported observations; no causal estimate.";
+      }
+      el("refresh-career").onclick = () => refreshCareer().catch(error => message(error.message));
+      el("load-profile").onclick = async () => {
+        try {
+          const data = await (await request("/career/profile")).json();
+          profileRevision = data.revision;
+          el("e").value = JSON.stringify(data.evidence, null, 2);
+          message("Loaded the saved local evidence profile.");
+        } catch (error) { message(error.message); }
+      };
+      el("save-profile").onclick = async () => {
+        try {
+          const data = await (await request("/career/profile", "POST", {
+            evidence: JSON.parse(el("e").value), expected_revision: profileRevision,
+          })).json();
+          profileRevision = data.revision;
+          message("Saved the scoped evidence profile locally.");
+        } catch (error) { message(error.message); }
+      };
+      el("job-hashes").onclick = async () => {
+        if (!selectedJob) { message("Select a completed run first."); return; }
+        try {
+          const hashes = await (await request("/career/jobs/" + selectedJob + "/hashes")).json();
+          el("application-record").value = JSON.stringify({
+            ...hashes, employer: "", role: "", applied: "YYYY-MM-DD", outcome: "applied",
+            cohort: "unknown", eligibility: "unknown", shortlisted: null,
+            interviewed: null, offered: null,
+          }, null, 2);
+          message("Inserted exact selected TXT and full JD hashes. Enter the actual application details.");
+        } catch (error) { message(error.message); }
+      };
+      el("save-application").onclick = async () => {
+        try {
+          await request("/career/applications", "POST", JSON.parse(el("application-record").value));
+          await refreshCareer();
+          message("Recorded the application outcome locally.");
+        } catch (error) { message(error.message); }
+      };
+      el("save-measurement").onclick = async () => {
+        if (!selectedJob) { message("Select the completed run whose TXT was measured."); return; }
+        try {
+          await request("/career/measurements/" + selectedJob + "?provider=" + el("checker").value,
+            "POST", JSON.parse(el("measurement-record").value));
+          await refreshCareer();
+          message("Imported a hash-matched manual receipt. Provider authenticity is unverified.");
+        } catch (error) { message(error.message); }
+      };
+      el("delete-career").onclick = async () => {
+        if (!el("confirm-career-delete").checked) {
+          message("Select the career deletion checkbox before deleting."); return;
+        }
+        try {
+          await request("/career", "DELETE");
+          profileRevision = "";
+          el("e").value = "[]";
+          el("confirm-career-delete").checked = false;
+          await refreshCareer();
+          message("Deleted the saved profile and journal. Existing run snapshots remain.");
+        } catch (error) { message(error.message); }
+      };
       refreshJobs();
     </script>
   </body>

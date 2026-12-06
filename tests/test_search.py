@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from resumeforge.api import app
 from resumeforge.cli import main
 from resumeforge.optimizer import Config, metrics, optimize, verify
+from resumeforge.provenance import bind_source
 
 FACT = {
     "id": "one",
@@ -14,6 +15,9 @@ FACT = {
     "source": "Synthetic notebook",
     "status": "DOCUMENT_SUPPORTED",
 }
+
+
+FACT["citation"] = bind_source(FACT["scope"], FACT["claim"])
 
 
 @pytest.mark.parametrize(

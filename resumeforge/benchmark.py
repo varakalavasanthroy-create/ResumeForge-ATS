@@ -11,7 +11,8 @@ from .optimizer import Config, optimize
 
 
 def run_benchmark(case_file):
-    raw = Path(case_file).read_bytes()
+    with Path(case_file).open("rb") as source:
+        raw = source.read(2_000_001)
     if len(raw) > 2_000_000:
         raise ValueError("Benchmark file exceeds budget")
     dataset = json.loads(raw)

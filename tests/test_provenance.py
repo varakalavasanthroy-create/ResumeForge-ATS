@@ -58,3 +58,41 @@ def test_self_attestation_is_explicit():
     item.pop("citation")
     item["status"] = "USER_CONFIRMED"
     assert validate([item])["beam"]["status"] == "USER_CONFIRMED"
+
+
+@pytest.mark.parametrize("source,fragment", [
+    ("No Python experience.", "Python"),
+    ("Target 20% reduction in simulation only.", "20% reduction"),
+    ("Exposure to ANSYS only.", "ANSYS"),
+])
+def test_source_fragment_cannot_erase_qualifiers(source, fragment):
+    scope = "Academic project"
+    text = scope + "\n" + source
+    start = text.index(fragment)
+    record = {"id": "one", "scope": scope, "claim": fragment,
+              "status": "DOCUMENT_SUPPORTED", "source": "Synthetic context fixture",
+              "citation": {"text": text, "sha256": hashlib.sha256(text.encode()).hexdigest(),
+                           "scope": scope, "start": start, "end": start + len(fragment)}}
+    with pytest.raises(ValueError, match="complete cited source line"):
+        validate([record])
+
+
+def test_complete_negated_source_does_not_supply_skill(tmp_path):
+    record = {"id": "one", "scope": "Academic project", "claim": "No Python experience.",
+              "status": "DOCUMENT_SUPPORTED", "source": "Synthetic context fixture"}
+    record["citation"] = bind_source(record["scope"], record["claim"])
+    result = optimize("Resume", "Python", [record], Config(), tmp_path / "db")
+    assert result["ids"] == []
+    assert result["best"]["internal_index"] == 0
+
+
+def test_complete_later_source_line_can_be_cited():
+    scope = "Academic project"
+    text = scope + "\nNo Python experience.\nUsed SQL."
+    claim = "Used SQL."
+    start = text.index(claim)
+    record = {"id": "one", "scope": scope, "claim": claim,
+              "status": "DOCUMENT_SUPPORTED", "source": "Synthetic context fixture",
+              "citation": {"text": text, "sha256": hashlib.sha256(text.encode()).hexdigest(),
+                           "scope": scope, "start": start, "end": start + len(claim)}}
+    assert verify_source(record)["support"] == "exact_source_span"

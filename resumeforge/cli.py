@@ -12,6 +12,9 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="resumeforge")
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("serve")
+    benchmark = sub.add_parser("benchmark")
+    benchmark.add_argument("--cases", type=Path, required=True)
+    benchmark.add_argument("--output", type=Path)
     progress = sub.add_parser("progress")
     progress.add_argument("--checkpoint", type=Path, required=True)
     for action in (
@@ -68,6 +71,17 @@ def main(argv=None):
         )
         return
     try:
+        if a.action == "benchmark":
+            from .benchmark import run_benchmark
+            result = run_benchmark(a.cases)
+            if a.output:
+                a.output.parent.mkdir(parents=True, exist_ok=True)
+                with a.output.open("x") as target:
+                    json.dump(result, target, indent=2)
+            print(json.dumps(result, indent=2))
+            if result["passed"] != result["case_count"]:
+                parser.exit(1, "Synthetic benchmark expectations failed\\n")
+            return
         if a.action == "progress":
             from .progress import read_progress
             print(json.dumps(read_progress(a.checkpoint), indent=2))

@@ -1,7 +1,9 @@
 """Bounded local document extraction in an isolated, time-limited subprocess."""
 import hashlib
+import importlib
 import io
 import json
+import math
 import subprocess
 import sys
 import threading
@@ -86,10 +88,10 @@ def extract_bytes(data, filename):
     try:
         result = subprocess.run(
             [sys.executable, "-m", "resumeforge.ingestion", "--worker", suffix],
-            check=False, input=data, capture_output=True, timeout=12,
+            check=False, input=data, capture_output=True, timeout=20,
         )
         if result.returncode or len(result.stdout) > 1_500_000:
-            raise ValueError("Document extraction rejected or exceeded its resource budget")
+            raise ValueError(f"Document extraction rejected (worker status {result.returncode})")
         report = json.loads(result.stdout)
         if report["input_sha256"] != hashlib.sha256(data).hexdigest():
             raise ValueError("Extraction input integrity mismatch")
@@ -106,9 +108,18 @@ def worker():
             import resource
 
             resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024,) * 2)
-            resource.setrlimit(resource.RLIMIT_CPU, (8, 8))
+            modules = {".pdf": "pypdf", ".docx": "docx"}
+            if sys.argv[2] in modules:
+                importlib.import_module(modules[sys.argv[2]])
+            usage = resource.getrusage(resource.RUSAGE_SELF)
+            cpu_limit = math.ceil(usage.ru_utime + usage.ru_stime) + 8
+            resource.setrlimit(resource.RLIMIT_CPU, (cpu_limit, cpu_limit))
         report = parse(sys.stdin.buffer.read(MAX_BYTES + 1), sys.argv[2])
         sys.stdout.write(json.dumps(report, ensure_ascii=False))
+    except MemoryError:
+        raise SystemExit(3) from None
+    except ImportError:
+        raise SystemExit(4) from None
     except Exception:  # noqa: BLE001 -- Worker boundary never emits private document errors.
         raise SystemExit(2) from None
 

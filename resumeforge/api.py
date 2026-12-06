@@ -5,6 +5,7 @@ import sqlite3
 import tempfile
 import threading
 from contextlib import asynccontextmanager
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any, Literal
 
@@ -35,7 +36,7 @@ async def lifespan(application):
             application.state.jobs = None
 
 
-app = FastAPI(title="ResumeForge ATS", lifespan=lifespan)
+app = FastAPI(title="ResumeForge ATS", version=version("resumeforge-ats"), lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
 manager_lock = threading.Lock()
 

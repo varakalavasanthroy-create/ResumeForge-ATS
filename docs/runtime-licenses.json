@@ -151,9 +151,13 @@
   },
   {
     "name": "resumeforge-ats",
-    "version": "0.2.0",
+    "version": "0.3.0",
     "license_metadata": "MIT",
-    "project_urls": []
+    "project_urls": [
+      "Homepage, https://github.com/varakalavasanthroy-create/ResumeForge-ATS",
+      "Documentation, https://github.com/varakalavasanthroy-create/ResumeForge-ATS#readme",
+      "Issues, https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues"
+    ]
   },
   {
     "name": "starlette",

@@ -113,6 +113,6 @@ def test_native_pdf_parsing(tmp_path):
     )
     stream = DecodedStreamObject()
     stream.set_data(b"BT /F1 12 Tf 30 200 Td (Mechanical Design) Tj ET")
-    page[NameObject("/Contents")] = stream
+    page.replace_contents(stream)
     w.write(p)
     assert "Mechanical Design" in extract(p)

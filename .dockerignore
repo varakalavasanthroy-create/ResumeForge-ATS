@@ -1,0 +1,13 @@
+.git
+.venv
+.env*
+private
+reports
+artifacts
+dist
+build
+__pycache__
+.pytest_cache
+.mypy_cache
+.coverage*
+*.sqlite*

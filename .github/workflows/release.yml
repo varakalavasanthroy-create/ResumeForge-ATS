@@ -1,11 +1,12 @@
 name: Release verified package
 on:
   workflow_run:
-    workflows: [Verify]
+    workflows: [Verify, Quality audit]
     types: [completed]
     branches: [main]
 permissions:
   contents: write
+  actions: read
 concurrency:
   group: resumeforge-release
   cancel-in-progress: false
@@ -18,6 +19,11 @@ jobs:
       github.event.workflow_run.head_sha == github.sha &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,7 +32,33 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Validate package version
+      - name: Require both successful checks at the exact source commit
+        id: gates
+        run: |
+          gh api "repos/$GH_REPO/actions/runs?head_sha=$VERIFIED_SHA&event=push&per_page=100" > "$RUNNER_TEMP/release-runs.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          runs = json.loads(Path(os.environ["RUNNER_TEMP"], "release-runs.json").read_text())["workflow_runs"]
+          selected = {}
+          for name in ("Verify", "Quality audit"):
+              matches = [r for r in runs if r["name"] == name and r["head_sha"] == os.environ["VERIFIED_SHA"] and r["head_branch"] == "main"]
+              if not matches:
+                  print("Waiting for", name)
+                  break
+              run = max(matches, key=lambda r: r["id"])
+              if run["status"] != "completed" or run["conclusion"] != "success":
+                  print("Waiting for a successful", name)
+                  break
+              selected[name] = run["id"]
+          else:
+              with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                  print("ready=true", file=output)
+                  print("verify=" + str(selected["Verify"]), file=output)
+                  print("quality=" + str(selected["Quality audit"]), file=output)
+          PY
+      - name: Build and strictly validate package metadata
+        if: steps.gates.outputs.ready == 'true'
         id: version
         run: |
           python - <<'PY'
@@ -35,25 +67,47 @@ jobs:
           version = tomllib.loads(Path("pyproject.toml").read_text())["project"]["version"]
           if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
               raise SystemExit("Unsupported release version")
-          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-              print("tag=v" + version, file=out)
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print("tag=v" + version, file=output)
           PY
-      - name: Build and check distributions
-        run: |
-          python -m pip install build twine
+          pip install build twine
           python -m build
           python -m twine check --strict dist/*
-          cd dist
-          sha256sum *.whl *.tar.gz > SHA256SUMS
-      - name: Publish GitHub release once
+      - name: Download exact-commit synthetic verification evidence
+        if: steps.gates.outputs.ready == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
-          VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+          VERIFY_RUN: ${{ steps.gates.outputs.verify }}
+          QUALITY_RUN: ${{ steps.gates.outputs.quality }}
         run: |
+          gh run download "$VERIFY_RUN" -n dashboard-smoke -D "$RUNNER_TEMP/preview"
+          gh run download "$VERIFY_RUN" -n synthetic-benchmark-3.12 -D "$RUNNER_TEMP/benchmark"
+          gh run download "$QUALITY_RUN" -n quality-audit -D "$RUNNER_TEMP/quality"
+          gh run view "$VERIFY_RUN" --log > "$RUNNER_TEMP/verify.log"
+          python scripts/release_evidence.py
+      - name: Install the wheel in a fresh environment and run user entry points
+        if: steps.gates.outputs.ready == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          python scripts/installed_smoke.py
+      - name: Create checksums and publish GitHub prerelease once
+        if: steps.gates.outputs.ready == 'true'
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          from pathlib import Path
+          root = Path("dist")
+          lines = []
+          for path in sorted(root.iterdir()):
+              if path.is_file() and path.name != "SHA256SUMS":
+                  with path.open("rb") as source:
+                      lines.append(hashlib.file_digest(source, "sha256").hexdigest() + "  " + path.name)
+          (root / "SHA256SUMS").write_text("\n".join(lines) + "\n")
+          PY
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "Release already exists. Existing assets retained."
+            echo "Release already exists. Existing tag and assets retained."
             exit 0
           fi
           gh release create "$RELEASE_TAG" dist/* --target "$VERIFIED_SHA" --prerelease --title "ResumeForge ATS $RELEASE_TAG" --notes-file docs/RELEASE_NOTES.md

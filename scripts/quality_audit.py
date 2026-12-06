@@ -79,7 +79,7 @@ def history_secrets(root):
     if len(blobs) > 5000 or sum(size for _, size in blobs) > 100_000_000:
         raise ValueError("History blob budget exceeded")
     with tempfile.TemporaryDirectory(prefix="resumeforge-source-audit-") as folder:
-        scanned, skipped = 0, 0
+        scanned, skipped, reviewed_metadata = 0, 0, 0
         for sha, size in blobs:
             if size > 1_000_000:
                 raise ValueError("A history blob requires separate large-file review")
@@ -91,7 +91,7 @@ def history_secrets(root):
                 continue
             if names.get(sha) == "security/reviewed-secrets.json":
                 reviewed_locations(json.loads(text))
-                skipped += 1
+                reviewed_metadata += 1
                 continue
             if "\x00" in text:
                 skipped += 1
@@ -111,12 +111,14 @@ def history_secrets(root):
             raise ValueError("Historical detector positive control was not found")
         for path in controls:
             del findings[path]
-        output = {"text_blobs_scanned": scanned, "binary_blobs_skipped": skipped, "results": {
+        output = {"text_blobs_scanned": scanned, "binary_blobs_skipped": skipped, "validated_review_metadata_blobs": reviewed_metadata,
+                  "results": {
             Path(path).stem: {"path_hint": names.get(Path(path).stem, ""), "findings": items}
             for path, items in findings.items()
         }}
         (root / "history-secrets.json").write_text(json.dumps(output, indent=2), encoding="utf-8")
         return {"text_blobs_scanned": scanned, "binary_blobs_skipped": skipped,
+                "validated_review_metadata_blobs": reviewed_metadata,
                 "flagged_blobs": len(output["results"]),
                 "finding_count": sum(len(item["findings"]) for item in output["results"].values())}
 

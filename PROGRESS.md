@@ -1,19 +1,29 @@
 # Development checkpoint
 
-The v0.2.0 GitHub prerelease includes P0 source-span/context checks and restricted Courier PDF editing plus opt-in local embedding and Ollama adapters. Live model inference remains unverified. The source includes the CLI, API and basic dashboard, checkpointing, manual score imports and private application records.
+## Current implemented source
 
-The multi-objective development milestone adds explicit coverage/readability/brevity formulas, weighted selection, deterministic Pareto tracking, coverage nonregression, bounded evaluation/time/round limits and round-boundary crash recovery. Legacy coverage checkpoint identity is preserved. The CLI and API expose policy configuration. The progress command reads committed summary statistics without resume or JD text. The v0.2.0 package predates this milestone; use the current source checkout for these additions.
+Merged verified slices include source qualifier preservation, restricted multi-page Courier editing, live local model validation, optional request-consented cloud selection, multi-objective/Pareto optimization, private background jobs, document upload, career profiles, manual score history, seven-industry regression cases and observational outcome analytics.
 
-Measured implementation validation is 101 passing tests, 87% overall coverage, and successful Python 3.11–3.13 CI, linting, package builds and Docker builds. Subsequent documentation updates record those results. Git records the revision of this checkpoint.
+The last merged implementation milestone before release consolidation is 43a59467d07da0bed71e482736c429855208e1dd (career dashboard). Its exact branch checks passed: Verify 47659292588 and Quality audit 47659292599. The branch measured 187 passing tests, 84% combined line/branch coverage, and successful real browser/container checks on Python 3.12, with Python 3.11/3.13 also passing.
 
-Next locally testable slices are broader synthetic benchmark fixtures and privacy-preserving conversion analytics. Live dashboard scheduling and controls, automatic native PDF optimization, broader PDF/font support, embedding objectives, calibrated recruiter metrics, cloud model adapters and authorized live ATS interfaces remain open. PyPI publishing requires verified ownership and publishing authorization. No private resume/JD was accessed and no live external checker or paid inference was used.
+## Release consolidation
 
-The cross-industry benchmark slice measured 11/11 expected outcomes across seven industries. CI runs the installed CLI and preserves synthetic JSON artifacts. The expanded suite measured 108 passing tests and 86% overall coverage, with Python 3.11–3.13 tests, lint, package and Docker builds passing. Privacy-preserving outcome analytics is the next locally testable slice. No real-world hiring or external ATS outcome was measured.
+The v0.3 release branch strengthens native PDF rejection coverage, gates novel secret findings against reviewed immutable public source locations, adds fresh-wheel entry-point validation and gathers exact-commit synthetic artifacts. Expanded tests measured 209 passing cases on Python 3.11/3.13 before final source consolidation; the full final matrix must pass before merge/publication.
 
-## Live dashboard milestone
+Subprocess coverage exposed trusted dependency initialization consuming the document CPU allowance on an instrumented Python 3.12 runner. The worker now retains a 512 MB address-space cap, initializes the trusted parser before assigning an additional eight CPU seconds, and bounds total wall time at twenty seconds. Untrusted document parsing still occurs after limits are set. No unsafe fallback or general resource-limit bypass was added.
 
-Implemented local background jobs, bounded queue and worker limits, process storage lease, input/output hashes, committed progress, pause/cancel/explicit resume, verified version export, comparison and deletion controls. The offline dashboard operates these endpoints. Docker uses an owned persistent volume and nonroot account.
+The existing v0.2.0 GitHub prerelease remains unchanged. The next publication is a prerelease, not production-ready v1.0. Git records the exact subsequent commits; release-evidence.json records the actual tested SHA and workflow IDs.
 
-Measured branch verification: 137 tests passed, 85% overall coverage; Python 3.11–3.13, Ruff, package and Docker builds passed. Real Chromium and container restart checks passed with synthetic data (Verify run 47655119050). Browser coverage changed from 33.33% to 66.67% without inventing SQL evidence. Screenshot and actual outputs are in the dashboard-smoke artifact. Final formatting and container package metadata are rechecked before merge.
+## Blockers and limitations
 
-Private outcome analytics is implemented in main at 68c3a7d1e32aac351b3b29ac61ef489cc8352f82. No real-world outcome was measured. Remaining gaps include broader native PDFs, live local model validation, optional guarded cloud adapters, authorized provider catalogues, file-upload/full-profile dashboard flows and advanced release consolidation. PyPI identity and live third-party measurement remain unverified.
+- Private Windows workflow files are unavailable in this cloud execution context. No personal document or historical private receipt was copied into public source.
+- This session's local filesystem is read-only. Authorized GitHub connector edits and GitHub Actions provide implementation and execution; the old local checkout is not the current source.
+- Broad native fonts/layouts, full raw-source provenance, editable DOCX/LaTeX rewriting, automatic native/embedding search integration and richer guided UI remain incomplete.
+- Cloud live use needs explicit request consent, credentials and a spending decision. No paid calls were made.
+- No authorized ATS scoring API is configured; manual import is supported. No private checker upload was performed.
+- PyPI ownership/publishing authorization and repository administration settings are unverified.
+- Real-world effectiveness cannot be measured without voluntary actual outcome observations. Current data is synthetic.
+
+## Next execution step
+
+Require green exact-commit functional and quality gates, merge the release consolidation, verify the GitHub tag/asset SHA and publication workflow, and preserve the ten-stage status with actual final results. Continue the documented roadmap without weakening evidence or preservation gates.

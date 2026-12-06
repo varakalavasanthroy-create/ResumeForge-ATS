@@ -6,12 +6,17 @@ from pathlib import Path
 
 
 def read_progress(db):
-    connection = sqlite3.connect(Path(db).resolve().as_uri() + "?mode=ro", uri=True, timeout=2)
+    try:
+        connection = sqlite3.connect(Path(db).resolve().as_uri() + "?mode=ro", uri=True, timeout=2)
+    except sqlite3.Error as exc:
+        raise ValueError("Cannot read optimizer checkpoint") from exc
     try:
         row = connection.execute("SELECT state FROM snapshot WHERE id=1").fetchone()
         if row is None:
             raise ValueError("Checkpoint contains no optimizer snapshot")
         state = json.loads(row[0])
+    except sqlite3.Error as exc:
+        raise ValueError("Invalid optimizer checkpoint database") from exc
     finally:
         connection.close()
     history = state["history"]

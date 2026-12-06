@@ -9,3 +9,5 @@ P1 embedding inference, local/cloud model adapters, multi-objective search and l
 P2 live dashboard, broader benchmark datasets, tagged release and package publication remain pending. P3 real-world evaluation and controlled conversion analytics remain pending.
 
 The execution session provides read-only filesystem access and disallows escalation. GitHub connector edits and GitHub Actions support remote implementation and synthetic validation. Private resumes and job descriptions were not accessed. The next verification gate is the full Python 3.11–3.13 CI matrix, package build and Docker build for this branch.
+
+P1 local intelligence slice adds opt-in cosine similarity, a bounded in-memory embedding cache, explicit offline Sentence Transformers loading, and a loopback-only injectable Ollama embedding/chat adapter. Chat output is restricted to existing accepted evidence IDs and reconstructed scoped text. Unit and CLI tests use offline mocks. Live model inference, quality benchmarks and optimizer/dashboard integration remain pending. No cloud provider was configured.

@@ -1,6 +1,8 @@
 """Bounded local document extraction in an isolated, time-limited subprocess."""
 import hashlib
 import io
+import importlib
+import math
 import json
 import subprocess
 import sys
@@ -86,7 +88,7 @@ def extract_bytes(data, filename):
     try:
         result = subprocess.run(
             [sys.executable, "-m", "resumeforge.ingestion", "--worker", suffix],
-            check=False, input=data, capture_output=True, timeout=12,
+            check=False, input=data, capture_output=True, timeout=20,
         )
         if result.returncode or len(result.stdout) > 1_500_000:
             raise ValueError(f"Document extraction rejected (worker status {result.returncode})")
@@ -106,7 +108,12 @@ def worker():
             import resource
 
             resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024,) * 2)
-            resource.setrlimit(resource.RLIMIT_CPU, (8, 8))
+            modules = {".pdf": "pypdf", ".docx": "docx"}
+            if sys.argv[2] in modules:
+                importlib.import_module(modules[sys.argv[2]])
+            usage = resource.getrusage(resource.RUSAGE_SELF)
+            cpu_limit = math.ceil(usage.ru_utime + usage.ru_stime) + 8
+            resource.setrlimit(resource.RLIMIT_CPU, (cpu_limit, cpu_limit))
         report = parse(sys.stdin.buffer.read(MAX_BYTES + 1), sys.argv[2])
         sys.stdout.write(json.dumps(report, ensure_ascii=False))
     except MemoryError:

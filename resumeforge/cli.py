@@ -138,7 +138,8 @@ def main(argv=None):
             raise ValueError("Checkpoint missing")
         if a.action == "optimize" and any(p.exists() for p in destinations):
             raise ValueError("Choose a fresh output directory or use resume-run")
-        result = optimize(original, jd, facts, cfg, db, hashes, strict)
+        result = optimize(original, jd, facts, cfg, db, hashes, strict,
+                          resume=a.action == "resume-run")
         payload = a.resume.read_bytes() if strict else result["text"].encode()
         if digest(a.resume) != hashes["resume"] or digest(a.jd) != hashes["jd"]:
             raise ValueError("Input changed")

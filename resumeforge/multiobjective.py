@@ -90,7 +90,7 @@ def optimize_multi(original, jd, facts, config, db, input_hashes=None, strict=Fa
                 entry(version)
         else:
             state = {"schema": SCHEMA, "identity": identity, "hashes": input_hashes,
-                     "policy": "multiobjective", "selected": baseline, "pareto": [baseline],
+                     "policy": "multiobjective", "limits": asdict(config), "selected": baseline, "pareto": [baseline],
                      "ids": [], "round": 0, "stagnant": 0, "history": [], "versions": [[]],
                      "seen": [baseline["sha256"]], "evaluations": 1,
                      "baseline": metrics(original, jd), "stop": None, "elapsed": 0}

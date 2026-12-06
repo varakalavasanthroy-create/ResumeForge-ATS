@@ -7,11 +7,14 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request, Response
-from fastapi.responses import HTMLResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .dashboard import HTML
+from .ingestion import MAX_BYTES, extract_bytes
 from .jobs import CapacityError, JobManager
 from .optimizer import Config, metrics, optimize
 
@@ -62,12 +65,38 @@ async def local_requests(request: Request, call_next):
             return PlainTextResponse("Foreign origin", status_code=403)
         if request.method == "POST":
             size = request.headers.get("content-length", "")
-            if not size.isdigit() or int(size) > 300000:
+            limit = MAX_BYTES if request.url.path == "/extract" else 300000
+            if not size.isdigit() or int(size) > limit:
                 return PlainTextResponse("Request body limit", status_code=413)
+            body = bytearray()
+            async for chunk in request.stream():
+                if len(chunk) > limit - len(body):
+                    return PlainTextResponse("Request body limit", status_code=413)
+                body.extend(chunk)
+            if len(body) != int(size):
+                return PlainTextResponse("Request length mismatch", status_code=400)
+            request._body = bytes(body)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_fields(request, error):
+    return JSONResponse({"detail": "Invalid request fields"}, status_code=422)
+
+
+@app.post("/extract")
+async def extract_document(request: Request, filename: str):
+    try:
+        return await run_in_threadpool(extract_bytes, await request.body(), filename)
+    except BlockingIOError as exc:
+        raise HTTPException(429, "Local document parser is busy") from exc
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(422, "Unsupported document or extraction limit reached") from exc
+    except OSError as exc:
+        raise HTTPException(503, "Local document parser is unavailable") from exc
 
 
 @app.post("/analyze")

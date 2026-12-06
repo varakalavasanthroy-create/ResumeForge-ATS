@@ -293,6 +293,15 @@ HTML = r"""<!doctype html>
                 ></textarea>
               </label>
             </div>
+            <div class="grid">
+              <label>Resume file (local extraction)
+                <input id="resume-file" type="file" accept=".pdf,.docx,.txt" />
+              </label>
+              <label>JD file (local extraction)
+                <input id="jd-file" type="file" accept=".pdf,.docx,.txt" />
+              </label>
+            </div>
+            <small id="source-info">Optional PDF, DOCX or UTF-8 TXT, up to 5 MB. Review extracted text before optimizing.</small>
             <details>
               <summary>Career evidence</summary>
               <label
@@ -761,6 +770,36 @@ HTML = r"""<!doctype html>
         el("editor").scrollIntoView({ behavior: "smooth" });
         el("r").focus();
       };
+      async function extractFile(inputId, targetId) {
+        const file = el(inputId).files[0];
+        if (!file) return;
+        if (file.size > 5000000) {
+          message("File exceeds the 5 MB local extraction limit");
+          return;
+        }
+        el(inputId).disabled = true;
+        try {
+          message("Extracting the document locally…");
+          const response = await fetch("/extract?filename=" + encodeURIComponent(file.name), {
+            method: "POST",
+            headers: { "Content-Type": "application/octet-stream" },
+            body: file,
+          });
+          if (!response.ok) throw new Error("Local extraction failed. Check the format and limits.");
+          const report = await response.json();
+          el(targetId).value = report.text;
+          el("source-info").textContent =
+            "Uploaded source SHA-256: " + report.input_sha256 + ". " + report.warnings.join(". ");
+          message("Extracted locally. Review the text and reading order before starting.");
+        } catch (error) {
+          message(error.message);
+        } finally {
+          el(inputId).disabled = false;
+          el(inputId).value = "";
+        }
+      }
+      el("resume-file").onchange = () => extractFile("resume-file", "r");
+      el("jd-file").onchange = () => extractFile("jd-file", "j");
       refreshJobs();
     </script>
   </body>

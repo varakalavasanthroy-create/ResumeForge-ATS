@@ -1,5 +1,4 @@
 """Single-user local workbench and bounded private background jobs."""
-import json
 import os
 import tempfile
 import threading

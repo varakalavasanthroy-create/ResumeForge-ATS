@@ -1,0 +1,10 @@
+{
+  "requirements": [
+    {"id":"cad","jd_quote":"SolidWorks or Creo","aliases":["SolidWorks","Creo"],"weight":2,"evidence_status":"verified","evidence_note":"Synthetic example: CAD course project."},
+    {"id":"fea","jd_quote":"ANSYS or Abaqus","aliases":["ANSYS","Abaqus"],"weight":2,"evidence_status":"verified","evidence_note":"Synthetic example: FEA course project."},
+    {"id":"testing","jd_quote":"mechanical testing","aliases":["mechanical testing"],"weight":2,"evidence_status":"unverified"},
+    {"id":"python","jd_quote":"Python","aliases":["Python"],"weight":1,"evidence_status":"verified","evidence_note":"Synthetic example: numerical analysis scripts."},
+    {"id":"iso","jd_quote":"ISO 13485 familiarity","aliases":["ISO 13485"],"weight":1,"evidence_status":"interest","evidence_note":"Synthetic example: training interest only."}
+  ],
+  "eligibility":[{"id":"grades","jd_quote":"Minimum 8.0 GPA in both degrees","status":"fail","evidence_note":"Synthetic example: one grade is 7.5."}]
+}

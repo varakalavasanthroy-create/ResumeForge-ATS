@@ -1,0 +1,6 @@
+# Development checkpoint
+The tested core includes parsing, reviewed eligibility, taxonomy-based alternatives, deterministic scoped evidence selection, checkpoint recovery, version export, CLI and HTTP entry points. Synthetic records exercise manually imported external scores and observed application conversion. The initial audit starter passed 12 tests. After the optimizer and journal work, 27 tests passed on Python 3.12. Measured coverage was 86% overall and 91% in the controller. Git records the revision of this file.
+
+Pending work includes native Tj/TJ replacement, independent visual preservation verification, editable DOCX and LaTeX, embedding inference, local/cloud LLM adapters, advanced eligibility extraction and multiobjective optimization. The browser workbench handles pasted text. Live progress, document previews, advanced profile management, report formats, career planning features, resource telemetry and automatic provider scans remain open. PDF extraction cannot validate visibility or reading order. No employer ATS or real-world outcome benchmark has been performed.
+
+Next engineering step: expand claim-context and document-integrity regression fixtures before enabling any new presentation-preserving edit mode. No public release or remote CI result has been verified.

@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.egg-info/
+.env*
+private/
+reports/
+*.pdf
+*.docx
+.coverage
+.ruff_cache/
+build/
+dist/
+*.sqlite*

@@ -1,0 +1,285 @@
+"""Local search over immutable, separately attributed evidence statements."""
+
+import hashlib
+import json
+import random
+import re
+import sqlite3
+import time
+from dataclasses import asdict, dataclass
+
+from .engine import contains
+
+ALIASES = [
+    ("finite element analysis", "FEA"),
+    ("computational fluid dynamics", "CFD"),
+    ("computer aided design", "CAD"),
+    ("search engine optimization", "SEO"),
+    ("quality assurance", "QA"),
+    ("generally accepted accounting principles", "GAAP"),
+    ("electronic health records", "EHR"),
+    ("project management", "project management"),
+    ("Python",),
+    ("SQL",),
+    ("MATLAB",),
+    ("SolidWorks",),
+    ("Creo",),
+    ("ANSYS",),
+    ("Abaqus",),
+    ("budgeting",),
+    ("clinical research",),
+    ("data analysis",),
+    ("communication",),
+    ("risk management",),
+    ("Excel",),
+    ("leadership",),
+]
+ACCEPTED = {"VERIFIED", "DOCUMENT_SUPPORTED", "USER_CONFIRMED"}
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def requirements(jd):
+    rows = []
+    for line in re.split(r"[;\n]", jd):
+        groups = [g for g in ALIASES if any(contains(line, alias) for alias in g)]
+        current = []
+        last_end = None
+        spans = []
+        for group in groups:
+            starts = [
+                m.span()
+                for term in group
+                for m in re.finditer(
+                    r"(?<!\w)" + re.escape(term) + r"(?!\w)", line, re.IGNORECASE
+                )
+            ]
+            if starts:
+                start, end = min(starts)
+                spans.append((start, end, group))
+        for start, end, group in sorted(spans):
+            if last_end is not None and not re.fullmatch(
+                r"\s*(?:or|/)\s*", line[last_end:start], re.IGNORECASE
+            ):
+                rows.append((line.strip(), tuple(current)))
+                current = []
+            current.extend(group)
+            last_end = end
+        if current:
+            rows.append((line.strip(), tuple(current)))
+    return rows
+
+
+def metrics(text, jd):
+    rows = requirements(jd)
+    details = [
+        {
+            "quote": line,
+            "alternatives": list(group),
+            "match": any(contains(text, a) for a in group),
+            "literal": any(contains(text, a) and contains(line, a) for a in group),
+        }
+        for line, group in rows
+    ]
+    return {
+        "internal_index": round(100 * sum(r["match"] for r in details) / len(rows), 2)
+        if rows
+        else None,
+        "requirements": details,
+        "unclassified_lines": [
+            line
+            for line in jd.splitlines()
+            if line.strip() and not any(quote in line for quote, _ in rows)
+        ],
+        "external_scores": [],
+        "external_target_verified": False,
+    }
+
+
+@dataclass(frozen=True)
+class Config:
+    target: float = 95
+    rounds: int = 50
+    variants: int = 5
+    patience: int = 5
+    gain: float = 0.01
+    seconds: float = 60
+    seed: int = 42
+    cost: float = 0
+
+    def __post_init__(self):
+        if not (
+            0 <= self.target <= 100
+            and 1 <= self.rounds <= 500
+            and 1 <= self.variants <= 50
+            and 1 <= self.patience <= 500
+            and 0 < self.gain <= 100
+            and 0 < self.seconds <= 3600
+            and self.cost == 0
+        ):
+            raise ValueError(
+                "Invalid search limits. This backend only supports a zero-cost budget."
+            )
+
+
+def validate(facts):
+    registry = {}
+    for fact in facts:
+        for key in ("id", "scope", "claim", "status", "source"):
+            value = fact.get(key)
+            if (
+                not isinstance(value, str)
+                or not value.strip()
+                or not value.isprintable()
+            ):
+                raise ValueError(
+                    "Every evidence record needs printable, single-line fields"
+                )
+        if fact["id"] in registry:
+            raise ValueError("Duplicate evidence ID")
+        registry[fact["id"]] = dict(fact)
+    return registry
+
+
+def render(original, ids, registry):
+    if len(ids) != len(set(ids)):
+        raise ValueError("Duplicate claim")
+    extra = []
+    for key in ids:
+        fact = registry[key]
+        if fact["status"] not in ACCEPTED:
+            raise ValueError("Unsupported claim")
+        extra.append(f"{fact['scope']} — {fact['claim']}")
+    return original + ("\n\nSelected evidence\n" + "\n".join(extra) if extra else "")
+
+
+def verify(candidate, original, ids, facts):
+    return candidate == render(original, ids, validate(facts))
+
+
+def optimize(original, jd, facts, config, db, input_hashes=None, strict=False):
+    if not original.strip() or not jd.strip():
+        raise ValueError("Empty input")
+    registry = validate(facts)
+    identity = sha(
+        json.dumps(
+            [original, jd, facts, asdict(config), input_hashes, strict], sort_keys=True
+        ).encode()
+    )
+    conn = sqlite3.connect(db, timeout=2)
+    try:
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY CHECK(id=1), state TEXT)"
+        )
+        conn.commit()
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute("SELECT state FROM snapshot WHERE id=1").fetchone()
+        if row:
+            state = json.loads(row[0])
+            if state["identity"] != identity:
+                raise ValueError(
+                    "Checkpoint belongs to different inputs or configuration"
+                )
+        else:
+            state = {
+                "identity": identity,
+                "hashes": input_hashes,
+                "ids": [],
+                "round": 0,
+                "stagnant": 0,
+                "history": [],
+                "baseline": metrics(original, jd),
+                "versions": [[]],
+                "seen": [],
+                "stop": None,
+                "elapsed": 0,
+            }
+
+        def save():
+            conn.execute(
+                "INSERT OR REPLACE INTO snapshot VALUES(1,?)", (json.dumps(state),)
+            )
+            conn.commit()
+
+        def score(ids):
+            return metrics(render(original, ids, registry), jd)["internal_index"]
+
+        clock = time.monotonic()
+        elapsed_before = state["elapsed"]
+        while not state["stop"]:
+            ids = state["ids"]
+            best = score(ids)
+            if best is None:
+                state["stop"] = "No recognized requirements"
+            elif best >= config.target:
+                state["stop"] = "Internal target reached"
+            elif strict:
+                state["stop"] = "Strict preservation permits byte-identical output only"
+            elif state["round"] >= config.rounds:
+                state["stop"] = "Round limit"
+            elif state["stagnant"] >= config.patience:
+                state["stop"] = "No meaningful improvement"
+            elif elapsed_before + time.monotonic() - clock >= config.seconds:
+                state["stop"] = "Time limit"
+            if state["stop"]:
+                break
+            candidates = [
+                k
+                for k, f in registry.items()
+                if k not in ids and f["status"] in ACCEPTED and score(ids + [k]) > best
+            ]
+            if not candidates:
+                state["stop"] = "Evidence-supported improvement ceiling"
+                break
+            state["round"] += 1
+            random.Random(config.seed + state["round"]).shuffle(candidates)
+            winner = None
+            for key in candidates[: config.variants]:
+                if elapsed_before + time.monotonic() - clock >= config.seconds:
+                    state["stop"] = "Time limit"
+                    break
+                proposal = ids + [key]
+                text = render(original, proposal, registry)
+                digest = sha(text.encode())
+                if digest in state["seen"]:
+                    continue
+                state["seen"].append(digest)
+                passed = (
+                    verify(text, original, proposal, facts)
+                    and text.encode().decode() == text
+                )
+                value = score(proposal)
+                accepted = passed and value - best >= config.gain
+                state["history"].append(
+                    {
+                        "round": state["round"],
+                        "evidence": key,
+                        "sha256": digest,
+                        "score": value,
+                        "gate_passed": passed,
+                        "improvement": accepted,
+                    }
+                )
+                if accepted and (winner is None or value > winner[0]):
+                    winner = (value, proposal)
+            if winner:
+                state["ids"] = winner[1]
+                state["versions"].append(winner[1])
+                state["stagnant"] = 0
+            else:
+                state["stagnant"] += 1
+            state["elapsed"] = elapsed_before + time.monotonic() - clock
+            save()
+            conn.execute("BEGIN IMMEDIATE")
+            latest = json.loads(
+                conn.execute("SELECT state FROM snapshot WHERE id=1").fetchone()[0]
+            )
+            if latest != state:
+                raise ValueError("Another process advanced the checkpoint")
+        save()
+        text = render(original, state["ids"], registry)
+        return dict(state, best=metrics(text, jd), text=text)
+    finally:
+        conn.close()

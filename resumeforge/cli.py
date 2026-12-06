@@ -1,0 +1,152 @@
+import argparse
+import json
+import sys
+from dataclasses import fields
+from pathlib import Path
+
+from .engine import audit, digest, extract
+from .optimizer import Config, metrics, optimize, render, validate, verify
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(prog="resumeforge")
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser("serve")
+    for action in (
+        "analyze",
+        "eligibility",
+        "optimize",
+        "resume-run",
+        "verify",
+        "rollback",
+    ):
+        cmd = sub.add_parser(action)
+        cmd.add_argument("--resume", type=Path, required=True)
+        cmd.add_argument("--jd", type=Path, required=True)
+        cmd.add_argument("--manifest", type=Path)
+        cmd.add_argument("--evidence", type=Path)
+        cmd.add_argument("--output", "--out", type=Path)
+        if action in ("optimize", "resume-run", "verify", "rollback"):
+            cmd.add_argument("--config", type=Path)
+            cmd.add_argument(
+                "--preserve-layout", choices=("strict", "text"), default="strict"
+            )
+            for field, flag in zip(
+                fields(Config),
+                (
+                    "target-score",
+                    "max-iterations",
+                    "candidates-per-round",
+                    "patience",
+                    "min-gain",
+                    "max-seconds",
+                    "seed",
+                    "max-cost",
+                ),
+                strict=True,
+            ):
+                cmd.add_argument("--" + flag, dest=field.name, type=field.type)
+            if action == "rollback":
+                cmd.add_argument("--version", type=int, required=True)
+    args = list(sys.argv[1:] if argv is None else argv)
+    if "--resume" in args and args[0].startswith("--"):
+        args.insert(0, "analyze")
+    a = parser.parse_args(args)
+    if a.action == "serve":
+        import uvicorn
+
+        uvicorn.run(
+            "resumeforge.api:app", host="127.0.0.1", port=8000, access_log=False
+        )
+        return
+    try:
+        original, jd = extract(a.resume), extract(a.jd)
+        hashes = {"resume": digest(a.resume), "jd": digest(a.jd)}
+        if a.action in ("analyze", "eligibility"):
+            result = (
+                audit(original, jd, json.loads(a.manifest.read_text()))
+                if a.manifest
+                else metrics(original, jd)
+            )
+            result.setdefault("eligibility_status_for_configured_gates", "unknown")
+            result["sha256"] = hashes
+            if a.output:
+                a.output.parent.mkdir(parents=True, exist_ok=True)
+                with a.output.open("x") as f:
+                    json.dump(result, f, indent=2)
+            print(json.dumps(result, indent=2))
+            return
+        if not a.output:
+            raise ValueError("--output directory required")
+        config = json.loads(a.config.read_text()) if a.config else {}
+        config.update(
+            {
+                f.name: getattr(a, f.name)
+                for f in fields(Config)
+                if getattr(a, f.name) is not None
+            }
+        )
+        cfg = Config(**config)
+        facts = json.loads(a.evidence.read_text()) if a.evidence else []
+        a.output.mkdir(parents=True, exist_ok=True)
+        strict = a.resume.suffix.lower() != ".txt" and a.preserve_layout == "strict"
+        suffix = a.resume.suffix.lower() if strict else ".txt"
+        best = a.output / ("best" + suffix)
+        db = a.output / "checkpoint.sqlite"
+        report = a.output / "report.json"
+        protected = {
+            p.resolve() for p in (a.resume, a.jd, a.evidence, a.config, a.manifest) if p
+        }
+        destinations = [best, db, report]
+        if a.action == "rollback":
+            destinations.append(a.output / f"version-{a.version}{suffix}")
+        if any(p.resolve() in protected or p.is_symlink() for p in destinations):
+            raise ValueError("Output conflicts with an input or symbolic link")
+        if a.action != "optimize" and not db.is_file():
+            raise ValueError("Checkpoint missing")
+        if a.action == "optimize" and any(p.exists() for p in destinations):
+            raise ValueError("Choose a fresh output directory or use resume-run")
+        result = optimize(original, jd, facts, cfg, db, hashes, strict)
+        payload = a.resume.read_bytes() if strict else result["text"].encode()
+        if digest(a.resume) != hashes["resume"] or digest(a.jd) != hashes["jd"]:
+            raise ValueError("Input changed")
+        if a.action == "verify":
+            if best.read_bytes() != payload or not verify(
+                result["text"], original, result["ids"], facts
+            ):
+                raise ValueError("Artifact verification failed")
+            print("Verified against inputs and scoped evidence")
+            return
+        if a.action == "rollback":
+            if not 0 <= a.version < len(result["versions"]):
+                raise ValueError("Unknown version")
+            payload = (
+                a.resume.read_bytes()
+                if strict
+                else render(
+                    original, result["versions"][a.version], validate(facts)
+                ).encode()
+            )
+            with destinations[-1].open("xb") as f:
+                f.write(payload)
+            return
+        best.write_bytes(payload)
+        if extract(best) != result["text"]:
+            raise ValueError("Output parsing changed")
+        report.write_text(json.dumps(result, indent=2))
+        print(
+            json.dumps(
+                {
+                    "baseline": result["baseline"]["internal_index"],
+                    "best": result["best"]["internal_index"],
+                    "stop": result["stop"],
+                    "externally_verified": False,
+                }
+            )
+        )
+    except (ValueError, KeyError, TypeError, OSError) as exc:
+        parser.exit(2, f"ResumeForge: {exc}\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,100 @@
+{
+  "identity": "e01f46b0b651c977ad4e60c6b118c311a7cc0b363273103795a79a889051b3e4",
+  "hashes": {
+    "resume": "231c1b574837234a62ed79f8c0f1b19dbbdec1bea2d0c9c9495f672f3bd2748c",
+    "jd": "3dfa2b96687c59711186bb2a281635bfa84d793c7e80dc9b194ef6129a5a5621"
+  },
+  "ids": [
+    "project-1"
+  ],
+  "round": 1,
+  "stagnant": 0,
+  "history": [
+    {
+      "round": 1,
+      "evidence": "project-1",
+      "sha256": "9465bdd309d2c000f451f71f7dd8e26276f6c62df897f729f08ec4fa7d0afb27",
+      "score": 66.67,
+      "gate_passed": true,
+      "improvement": true
+    }
+  ],
+  "baseline": {
+    "internal_index": 33.33,
+    "requirements": [
+      {
+        "quote": "Python required.",
+        "alternatives": [
+          "Python"
+        ],
+        "match": true,
+        "literal": true
+      },
+      {
+        "quote": "FEA required.",
+        "alternatives": [
+          "finite element analysis",
+          "FEA"
+        ],
+        "match": false,
+        "literal": false
+      },
+      {
+        "quote": "SQL preferred.",
+        "alternatives": [
+          "SQL"
+        ],
+        "match": false,
+        "literal": false
+      }
+    ],
+    "unclassified_lines": [],
+    "external_scores": [],
+    "external_target_verified": false
+  },
+  "versions": [
+    [],
+    [
+      "project-1"
+    ]
+  ],
+  "seen": [
+    "9465bdd309d2c000f451f71f7dd8e26276f6c62df897f729f08ec4fa7d0afb27"
+  ],
+  "stop": "Evidence-supported improvement ceiling",
+  "elapsed": 0.0015816939999240276,
+  "best": {
+    "internal_index": 66.67,
+    "requirements": [
+      {
+        "quote": "Python required.",
+        "alternatives": [
+          "Python"
+        ],
+        "match": true,
+        "literal": true
+      },
+      {
+        "quote": "FEA required.",
+        "alternatives": [
+          "finite element analysis",
+          "FEA"
+        ],
+        "match": true,
+        "literal": false
+      },
+      {
+        "quote": "SQL preferred.",
+        "alternatives": [
+          "SQL"
+        ],
+        "match": false,
+        "literal": false
+      }
+    ],
+    "unclassified_lines": [],
+    "external_scores": [],
+    "external_target_verified": false
+  },
+  "text": "Synthetic Candidate \u2014 example only\nMechanical Engineering; GPA 7.5 and 8.2\nSolidWorks, ANSYS, Python\nInterested in ISO 13485 training.\n\n\nSelected evidence\nSynthetic beam project \u2014 Performed finite element analysis of a demonstration beam."
+}

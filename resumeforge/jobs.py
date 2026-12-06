@@ -71,6 +71,7 @@ class JobManager:
                     raise ValueError("Invalid local job metadata")
                 Config(**record["config"])
                 record["control"] = None
+                record["generation"] = 0
                 record.setdefault("artifact_sha256", {})
                 if record["status"] in ACTIVE:
                     record["status"] = "cancelled" if record["status"] == "cancel_requested" else "paused"
@@ -129,7 +130,8 @@ class JobManager:
             job_id = uuid.uuid4().hex
             record = {"id": job_id, "status": "queued", "config": asdict(config),
                       "input_sha256": hashlib.sha256(raw).hexdigest(),
-                      "created_at": time.time(), "error": None, "control": None, "artifact_sha256": {}}
+                      "created_at": time.time(), "error": None, "control": None, "artifact_sha256": {},
+                      "generation": 1}
             directory = self.root / job_id
             created = False
             try:
@@ -139,13 +141,15 @@ class JobManager:
                     target.write(raw)
                 self.records[job_id] = record
                 self._save(record)
-                self.executor.submit(self._run, job_id, False)
+                self.executor.submit(self._run, job_id, False, record["generation"])
             except Exception:
                 if self.records.get(job_id) is record:
                     del self.records[job_id]
-                if created and directory.exists():
-                    shutil.rmtree(directory)
-                self.capacity.release()
+                try:
+                    if created and directory.exists():
+                        shutil.rmtree(directory)
+                finally:
+                    self.capacity.release()
                 raise
         return self.summary(job_id)
 
@@ -153,7 +157,11 @@ class JobManager:
         with self.lock:
             return self.records[job_id]["control"]
 
-    def _run(self, job_id, resume):
+    def _run(self, job_id, resume, generation):
+        with self.lock:
+            record = self.records.get(job_id)
+            if record is None or record["generation"] != generation:
+                return
         try:
             with self.lock:
                 record = self.records[job_id]
@@ -178,13 +186,14 @@ class JobManager:
                 self._save(record)
         except Exception:  # noqa: BLE001 -- Worker boundary sanitizes all private input errors.
             with self.lock:
-                record = self.records[job_id]
-                record["status"] = "failed"
-                record["error"] = "Optimization failed; validate inputs, evidence and checkpoint"
-                try:
-                    self._save(record)
-                except OSError:
-                    pass
+                record = self.records.get(job_id)
+                if record is not None and record["generation"] == generation:
+                    record["status"] = "failed"
+                    record["error"] = "Optimization failed; validate inputs, evidence and checkpoint"
+                    try:
+                        self._save(record)
+                    except OSError:
+                        pass
         finally:
             self.capacity.release()
 
@@ -199,12 +208,16 @@ class JobManager:
                 previous = dict(record)
                 try:
                     self._payload(record)
-                    record.update(control=None, status="queued", error=None)
+                    record.update(control=None, status="queued", error=None,
+                                  generation=record["generation"] + 1)
                     self._save(record)
-                    self.executor.submit(self._run, job_id, True)
+                    self.executor.submit(self._run, job_id, True, record["generation"])
                 except Exception:
                     record.update(previous)
-                    self.capacity.release()
+                    try:
+                        self._save(record)
+                    finally:
+                        self.capacity.release()
                     raise
             elif action in {"pause", "cancel"}:
                 if record["status"] not in ACTIVE:

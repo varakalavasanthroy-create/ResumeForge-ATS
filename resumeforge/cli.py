@@ -42,6 +42,12 @@ def main(argv=None):
                     "max-seconds",
                     "seed",
                     "max-cost",
+                    "policy",
+                    "coverage-weight",
+                    "readability-weight",
+                    "brevity-weight",
+                    "max-evaluations",
+                    "beam-width",
                 ),
                 strict=True,
             ):

@@ -1,9 +1,9 @@
 """Bounded local document extraction in an isolated, time-limited subprocess."""
 import hashlib
-import io
 import importlib
-import math
+import io
 import json
+import math
 import subprocess
 import sys
 import threading

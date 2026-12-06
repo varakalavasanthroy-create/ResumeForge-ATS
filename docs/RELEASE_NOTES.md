@@ -1,6 +1,6 @@
-# ResumeForge ATS v0.1.0
+# ResumeForge ATS v0.2.0
 
-Initial local-first release with resume parsing, reviewed requirement and eligibility auditing, a deterministic evidence-constrained optimizer, SQLite checkpoints, version export, CLI, FastAPI and a basic text dashboard. Source-supported claims require exact cited spans and source-text hashes. Explicit ledger contradictions prevent optimization. Context rules exclude negated skills and training-interest occurrences.
+Advanced MVP prerelease with resume parsing, reviewed requirement and eligibility auditing, a deterministic evidence-constrained optimizer, SQLite checkpoints, version export, CLI, FastAPI and a basic text dashboard. Source-supported claims require exact cited spans and source-text hashes. Explicit ledger contradictions prevent optimization. Context rules exclude negated skills and training-interest occurrences.
 
 A separate restricted native PDF utility edits standard Courier text with independent Poppler extraction and pixel checks. General PDF layouts and embedded subset fonts remain unsupported. Optional local embedding adapters and an injectable loopback Ollama adapter provide suggestions. Models, model downloads and paid services are excluded from the essential workflow. Local inference tests use offline mocks. No live model quality or employer ATS benchmark has been performed.
 

@@ -50,6 +50,8 @@ def rank(entry):
 
 
 def optimize_multi(original, jd, facts, config, db, input_hashes=None, strict=False):
+    if not original.strip() or not jd.strip():
+        raise ValueError("Empty input")
     if len(original) > 200_000 or len(jd) > 100_000 or len(facts) > 500:
         raise ValueError("Multi-objective input budget exceeded")
     registry = validate(facts)
@@ -130,11 +132,12 @@ def optimize_multi(original, jd, facts, config, db, input_hashes=None, strict=Fa
             for parent, key in proposals:
                 if evaluated >= config.variants:
                     break
-                state["stop"] = stop_reason()
-                if state["stop"] in {"Evaluation budget reached", "Time limit"}:
+                if state["evaluations"] >= config.max_evaluations:
+                    state["stop"] = "Evaluation budget reached"
                     break
-                # Other stopping rules apply at round boundaries.
-                state["stop"] = None
+                if prior_elapsed + time.monotonic() - started >= config.seconds:
+                    state["stop"] = "Time limit"
+                    break
                 candidate_ids = sorted(parent["ids"] + [key])
                 text = render(original, candidate_ids, registry)
                 digest = hashlib.sha256(text.encode()).hexdigest()

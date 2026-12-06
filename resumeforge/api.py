@@ -1,5 +1,7 @@
 """Single-user local workbench and bounded private background jobs."""
+import hashlib
 import os
+import sqlite3
 import tempfile
 import threading
 from contextlib import asynccontextmanager
@@ -13,10 +15,13 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .checkers import ManualAdapter, catalogue
 from .dashboard import HTML
 from .ingestion import MAX_BYTES, extract_bytes
 from .jobs import CapacityError, JobManager
 from .optimizer import Config, metrics, optimize
+from .records import Application, Measurement
+from .workspace import LocalWorkspace
 
 
 @asynccontextmanager
@@ -211,3 +216,88 @@ def delete_job(job_id: str):
 @app.get("/", response_class=HTMLResponse)
 def dashboard():
     return HTML
+
+
+class ProfileInput(BaseModel):
+    evidence: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
+    expected_revision: str = Field(default="", pattern=r"^(?:[a-f0-9]{64})?$")
+
+
+def career_call(operation):
+    manager = get_manager()
+    try:
+        with manager.lock:
+            return operation(LocalWorkspace(manager), manager)
+    except KeyError as exc:
+        raise HTTPException(404, "Unknown saved run") from exc
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(409, "Career operation rejected; check inputs, revision and retention limits") from exc
+    except (sqlite3.Error, OSError) as exc:
+        raise HTTPException(503, "Private career storage is unavailable") from exc
+
+
+@app.get("/career/profile")
+def read_profile():
+    return career_call(lambda workspace, manager: workspace.profile())
+
+
+@app.post("/career/profile")
+def save_profile(data: ProfileInput):
+    return career_call(lambda workspace, manager: workspace.profile(
+        data.evidence, data.expected_revision
+    ))
+
+
+@app.get("/career")
+def career_summary():
+    return career_call(lambda workspace, manager: {
+        "applications": workspace.applications(), "summary": workspace.record(),
+        "local_only": True, "outcome_causality_verified": False,
+    })
+
+
+@app.get("/career/providers")
+def checker_providers():
+    return catalogue()
+
+
+def job_text_hashes(manager, job_id, version):
+    record = manager.records[job_id]
+    payload = manager._payload(record)
+    resume = (payload["resume"].encode("utf-8") if version == "baseline"
+              else manager.artifact(job_id, "resume").read_bytes())
+    jd = payload["jd"].encode("utf-8")
+    return {"resume_sha256": hashlib.sha256(resume).hexdigest(),
+            "jd_sha256": hashlib.sha256(jd).hexdigest()}
+
+
+@app.get("/career/jobs/{job_id}/hashes")
+def career_job_hashes(job_id: str, version: Literal["baseline", "selected"] = "selected"):
+    return career_call(lambda workspace, manager: job_text_hashes(manager, job_id, version))
+
+
+@app.post("/career/applications")
+def record_application(data: Application):
+    return career_call(lambda workspace, manager: workspace.record(data))
+
+
+@app.post("/career/measurements/{job_id}")
+def record_measurement(job_id: str, data: Measurement, provider: str,
+                       version: Literal["baseline", "selected"] = "selected"):
+    def operation(workspace, manager):
+        record = manager.records[job_id]
+        payload = manager._payload(record)
+        resume = (payload["resume"].encode("utf-8") if version == "baseline"
+                  else manager.artifact(job_id, "resume").read_bytes())
+        receipt = ManualAdapter(provider).import_record(
+            data, resume, payload["jd"].encode("utf-8")
+        )
+        workspace.record(receipt)
+        return {"measurement_method": "user_reported_manual",
+                "provider_receipt_authenticity_verified": False}
+    return career_call(operation)
+
+
+@app.delete("/career", status_code=204)
+def delete_career_data():
+    career_call(lambda workspace, manager: workspace.delete())

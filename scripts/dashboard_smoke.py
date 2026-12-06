@@ -64,6 +64,10 @@ def main():
                         "claim": "Used finite element analysis.",
                         "source": "Synthetic browser fixture", "status": "USER_CONFIRMED",
                     }]))
+                    page.get_by_role("button", name="Save evidence profile", exact=True).click()
+                    page.wait_for_function(
+                        "document.getElementById('message').textContent.includes('Saved the scoped')"
+                    )
                     page.get_by_role("button", name="Start optimization", exact=True).click()
                     page.wait_for_function(
                         "document.getElementById('status').textContent === 'completed'",
@@ -83,12 +87,26 @@ def main():
                         page.get_by_text("Download resume", exact=True).click()
                     receipt.value.save_as(output / "optimized-synthetic.txt")
                     assert "finite element analysis" in (output / "optimized-synthetic.txt").read_text()
+                    page.get_by_role("button", name="Use selected run hashes", exact=True).click()
+                    page.wait_for_function(
+                        "document.getElementById('application-record').value.includes('resume_sha256')"
+                    )
+                    application = json.loads(page.locator("#application-record").input_value())
+                    application.update(employer="Synthetic company", role="Synthetic analyst",
+                                       applied="2026-12-01", outcome="shortlisted", shortlisted=True)
+                    page.locator("#application-record").fill(json.dumps(application))
+                    page.get_by_role("button", name="Record application outcome", exact=True).click()
+                    page.wait_for_function(
+                        "document.getElementById('career-note').textContent.startsWith('1 applications')"
+                    )
+                    assert "100.00%" in page.locator("#outcomes").inner_text()
                     assert errors == []
                     assert all(url.startswith(base_url) for url in requests)
                     (output / "dashboard-smoke.json").write_text(json.dumps({
                         "synthetic": True, "browser_errors": errors,
                         "all_page_requests_loopback": True, "baseline_coverage": baseline,
                         "selected_coverage": selected, "download_verified": True, "local_file_upload_verified": True,
+                        "profile_and_outcome_controls_verified": True,
                     }, indent=2))
                 finally:
                     page.screenshot(path=str(output / "dashboard.png"), full_page=True)

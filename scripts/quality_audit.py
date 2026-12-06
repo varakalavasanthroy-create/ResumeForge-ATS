@@ -117,6 +117,12 @@ def main():
     else:
         summary = None
     historical = history_secrets(root)
+    historical_details = json.loads((root / "history-secrets.json").read_text())
+    locations = [{"blob": blob, "path_hint": item["path_hint"],
+                  "line": finding["line_number"], "type": finding["type"]}
+                 for blob, item in historical_details["results"].items()
+                 for finding in item["findings"]]
+    print("HISTORY_LOCATIONS=" + json.dumps(locations))
     report = {"history_secret_scan": historical, "mypy_status": mypy.returncode, "pip_audit_status": audit.returncode,
               "bandit_report_status": bandit.returncode, "bandit_high_status": high.returncode,
               "secret_scan_status": secrets.returncode, "secret_findings": summary,

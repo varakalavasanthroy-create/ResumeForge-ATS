@@ -15,7 +15,9 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: pip install '.[dev]' build
-      - run: python -m pytest -q --cov=resumeforge
+      - run: |
+          mkdir -p artifacts
+          python -m pytest -q --cov=resumeforge --cov-report=term-missing --cov-report=json:artifacts/coverage.json --cov-report=xml:artifacts/coverage.xml
       - run: resumeforge benchmark --cases examples/industry_benchmarks.json --output benchmark-report.json
       - uses: actions/upload-artifact@v4
         with:

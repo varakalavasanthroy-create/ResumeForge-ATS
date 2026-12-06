@@ -10,6 +10,7 @@ readme = "README.md"
 license = "MIT"
 dependencies = ["pypdf>=6.10,<7", "python-docx>=1.2,<2", "fastapi>=0.120,<1", "uvicorn>=0.32,<1", "Pillow>=11,<14"]
 [project.optional-dependencies]
+browser = ["playwright>=1.50,<2"]
 semantic = ["sentence-transformers>=3,<6"]
 dev = ["pytest>=8,<10","pytest-cov","ruff","httpx"]
 [project.scripts]

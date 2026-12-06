@@ -185,12 +185,22 @@ def verify(candidate, original, ids, facts):
     return candidate == render(original, ids, validate(facts))
 
 
-def optimize(original, jd, facts, config, db, input_hashes=None, strict=False):
+def control_request(control):
+    if control is None:
+        return None
+    action = control()
+    if action not in (None, "pause", "cancel"):
+        raise ValueError("Unknown optimizer control request")
+    return {"pause": "Paused", "cancel": "Cancelled"}.get(action)
+
+
+def optimize(original, jd, facts, config, db, input_hashes=None, strict=False,
+             control=None, resume=False):
     if not original.strip() or not jd.strip():
         raise ValueError("Empty input")
     if config.policy == "multiobjective":
         from .multiobjective import optimize_multi
-        return optimize_multi(original, jd, facts, config, db, input_hashes, strict)
+        return optimize_multi(original, jd, facts, config, db, input_hashes, strict, control, resume)
     registry = validate(facts)
     legacy_config = {key: value for key, value in asdict(config).items()
                      if key in {"target", "rounds", "variants", "patience", "gain", "seconds", "seed", "cost"}}
@@ -228,6 +238,9 @@ def optimize(original, jd, facts, config, db, input_hashes=None, strict=False):
                 "elapsed": 0,
             }
 
+        if resume and state["stop"] in {"Paused", "Cancelled"}:
+            state["stop"] = None
+
         def save():
             conn.execute(
                 "INSERT OR REPLACE INTO snapshot VALUES(1,?)", (json.dumps(state),)
@@ -240,6 +253,10 @@ def optimize(original, jd, facts, config, db, input_hashes=None, strict=False):
         clock = time.monotonic()
         elapsed_before = state["elapsed"]
         while not state["stop"]:
+            requested = control_request(control)
+            if requested:
+                state["stop"] = requested
+                break
             ids = state["ids"]
             best = score(ids)
             if best is None:

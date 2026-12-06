@@ -57,57 +57,92 @@ class Application(Record):
     shortlisted: bool | None = None
     eligibility: Literal["unknown", "pass", "fail"] = "unknown"
     internal_index: float | None = Field(default=None, ge=0, le=100)
+    application_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    cohort: Literal["baseline", "optimized", "unknown"] = "unknown"
+    interviewed: bool | None = None
+    offered: bool | None = None
+
+
+def application_key(record):
+    if record.application_id is not None:
+        return ("application_id", record.application_id)
+    return ("legacy", record.employer, record.role, record.applied,
+            record.resume_sha256, record.jd_sha256)
 
 
 def journal(db, model=None):
-    with sqlite3.connect(db) as conn:
+    from .analytics import summarize
+
+    conn = sqlite3.connect(db, timeout=2)
+    try:
+        conn.execute("BEGIN IMMEDIATE")
         conn.execute(
             "CREATE TABLE IF NOT EXISTS entries(kind TEXT, payload TEXT, UNIQUE(kind,payload))"
         )
-        if model is not None:
+        exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='application_events'"
+        ).fetchone()
+        if not exists:
             conn.execute(
-                "INSERT OR IGNORE INTO entries VALUES(?,?)",
-                (type(model).__name__, model.model_dump_json()),
+                "CREATE TABLE application_events(id INTEGER PRIMARY KEY, payload TEXT NOT NULL)"
             )
-        rows = [
-            Application.model_validate_json(v)
-            for (v,) in conn.execute(
-                "SELECT payload FROM entries WHERE kind='Application' ORDER BY rowid"
+            conn.execute(
+                "INSERT INTO application_events(payload) SELECT payload FROM entries "
+                "WHERE kind='Application' ORDER BY rowid"
             )
-        ]
-        latest = {
-            (r.employer, r.role, r.applied, r.resume_sha256, r.jd_sha256): r
-            for r in rows
-        }
-        known = [r.shortlisted for r in latest.values() if r.shortlisted is not None]
-        return {
+        if isinstance(model, Application):
+            conn.execute("INSERT INTO application_events(payload) VALUES(?)",
+                         (model.model_dump_json(),))
+        elif isinstance(model, Measurement):
+            conn.execute("INSERT OR IGNORE INTO entries VALUES(?,?)",
+                         ("Measurement", model.model_dump_json()))
+        elif model is not None:
+            raise TypeError("Unsupported journal record")
+        latest = {}
+        for payload, in conn.execute("SELECT payload FROM application_events ORDER BY id"):
+            record = Application.model_validate_json(payload)
+            latest[application_key(record)] = record
+        summary = summarize(latest.values())
+        known = summary["overall"]["shortlist"]
+        result = {
             "applications": len(latest),
-            "known_shortlist_outcomes": len(known),
-            "shortlisted": sum(known),
-            "observed_shortlist_rate": sum(known) / len(known) if known else None,
-            "measurements": [
-                json.loads(v)
-                for (v,) in conn.execute(
-                    "SELECT payload FROM entries WHERE kind='Measurement'"
-                )
-            ],
+            "known_shortlist_outcomes": known["known"],
+            "shortlisted": known["successes"],
+            "observed_shortlist_rate": known["observed_rate"],
+            "analytics": summary,
+            "measurements": [json.loads(payload) for payload, in conn.execute(
+                "SELECT payload FROM entries WHERE kind='Measurement'")],
         }
+        conn.commit()
+        return result
+    finally:
+        conn.close()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["measurement", "application", "summary"])
+    parser.add_argument("action", choices=["measurement", "application", "summary", "analytics"])
     parser.add_argument("--db", type=Path, required=True)
     parser.add_argument("--record", type=Path)
     args = parser.parse_args()
-    model = None
-    if args.action != "summary":
-        if not args.record:
-            parser.error("--record is required")
-        model = (
-            {"measurement": Measurement, "application": Application}[args.action]
-        ).model_validate_json(args.record.read_bytes())
-    print(json.dumps(journal(args.db, model), indent=2))
+    try:
+        if args.action == "analytics":
+            from .analytics import read_analytics
+            print(json.dumps(read_analytics(args.db), indent=2))
+            return
+        model = None
+        if args.action != "summary":
+            if not args.record:
+                parser.error("--record is required")
+            with args.record.open("rb") as source:
+                raw = source.read(1_000_001)
+            if len(raw) > 1_000_000:
+                raise ValueError("Record exceeds input budget")
+            model = ({"measurement": Measurement, "application": Application}[args.action]
+                     ).model_validate_json(raw)
+        print(json.dumps(journal(args.db, model), indent=2))
+    except (ValueError, OSError, sqlite3.Error):
+        parser.exit(2, "Journal operation failed. Validate the input record and database.\n")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,135 @@
+"""Collect measured static, dependency and secret scans without printing secret values."""
+import hashlib
+import importlib.metadata
+import json
+import subprocess
+import tempfile
+from pathlib import Path
+
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name
+
+
+def runtime_inventory():
+    pending = ["resumeforge-ats"]
+    visited = set()
+    rows = []
+    while pending:
+        name = canonicalize_name(pending.pop())
+        if name in visited:
+            continue
+        visited.add(name)
+        distribution = importlib.metadata.distribution(name)
+        metadata = distribution.metadata
+        license_text = (metadata.get("License-Expression") or metadata.get("License") or "").strip()
+        if not license_text:
+            license_text = "; ".join(
+                item for item in metadata.get_all("Classifier", []) if item.startswith("License")
+            )
+        rows.append({"name": metadata["Name"], "version": distribution.version,
+                     "license_metadata": license_text, "project_urls": metadata.get_all("Project-URL", [])})
+        for raw in distribution.requires or []:
+            requirement = Requirement(raw)
+            if requirement.marker is None or requirement.marker.evaluate({"extra": ""}):
+                pending.append(requirement.name)
+    return sorted(rows, key=lambda row: row["name"].casefold())
+
+
+def run(command, output=None, cwd=None):
+    result = subprocess.run(command, check=False, text=True, capture_output=True, timeout=300, cwd=cwd)
+    if output is not None:
+        Path(output).write_text(result.stdout + result.stderr, encoding="utf-8")
+    return result
+
+
+def history_secrets(root):
+    """Scan unique reachable text blobs; never print blob contents or secret values."""
+    objects = run(["git", "rev-list", "--objects", "--all"]).stdout.splitlines()
+    if len(objects) > 20_000:
+        raise ValueError("History exceeds the configured review budget")
+    names = dict(line.split(" ", 1) if " " in line else (line, "") for line in objects)
+    checked = subprocess.run(
+        ["git", "cat-file", "--batch-check=%(objectname) %(objecttype) %(objectsize)"],
+        input="\n".join(names) + "\n", capture_output=True, text=True, check=True, timeout=60,
+    )
+    blobs = [(sha, int(size)) for sha, kind, size in
+             (line.split() for line in checked.stdout.splitlines()) if kind == "blob"]
+    if len(blobs) > 5000 or sum(size for _, size in blobs) > 100_000_000:
+        raise ValueError("History blob budget exceeded")
+    with tempfile.TemporaryDirectory(prefix="resumeforge-source-audit-") as folder:
+        scanned, skipped = 0, 0
+        for sha, size in blobs:
+            if size > 1_000_000:
+                raise ValueError("A history blob requires separate large-file review")
+            raw = subprocess.check_output(["git", "cat-file", "blob", sha], timeout=10)
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                skipped += 1
+                continue
+            if "\x00" in text:
+                skipped += 1
+                continue
+            suffix = Path(names.get(sha, "source.txt")).suffix or ".txt"
+            Path(folder, sha + suffix).write_text(text, encoding="utf-8")
+            scanned += 1
+        control = Path(folder, "positive-control.json")
+        token = "ghp_" + hashlib.sha256(b"synthetic detector control").hexdigest()[:36]
+        control.write_text(json.dumps({"token": token}), encoding="utf-8")
+        result = run(["detect-secrets", "scan", "--no-verify", "--all-files", "."], cwd=folder)
+        if result.returncode:
+            raise ValueError("Historical secret scan failed")
+        findings = json.loads(result.stdout).get("results", {})
+        controls = [path for path in findings if Path(path).name == control.name]
+        if not controls:
+            raise ValueError("Historical detector positive control was not found")
+        for path in controls:
+            del findings[path]
+        output = {"text_blobs_scanned": scanned, "binary_blobs_skipped": skipped, "results": {
+            Path(path).stem: {"path_hint": names.get(Path(path).stem, ""), "findings": items}
+            for path, items in findings.items()
+        }}
+        (root / "history-secrets.json").write_text(json.dumps(output, indent=2), encoding="utf-8")
+        return {"text_blobs_scanned": scanned, "binary_blobs_skipped": skipped,
+                "flagged_blobs": len(output["results"]),
+                "finding_count": sum(len(item["findings"]) for item in output["results"].values())}
+
+
+def main():
+    root = Path("artifacts")
+    root.mkdir(exist_ok=True)
+    inventory = runtime_inventory()
+    (root / "runtime-licenses.json").write_text(json.dumps(inventory, indent=2), encoding="utf-8")
+    mypy = run(["mypy", "--ignore-missing-imports", "--check-untyped-defs", "resumeforge"],
+               root / "mypy.txt")
+    audit = run(["pip-audit", "--progress-spinner", "off", "--format", "json",
+                 "--output", str(root / "pip-audit.json")], root / "pip-audit-status.txt")
+    bandit = run(["bandit", "-r", "resumeforge", "-f", "json", "--exit-zero",
+                  "-o", str(root / "bandit.json")])
+    high = run(["bandit", "-r", "resumeforge", "-lll", "-f", "json",
+                "-o", str(root / "bandit-high.json")])
+    secrets = run(["detect-secrets", "scan", "--no-verify"])
+    if secrets.returncode == 0:
+        findings = json.loads(secrets.stdout)
+        (root / "secrets.json").write_text(json.dumps(findings, indent=2), encoding="utf-8")
+        summary = [{"file": path, "line": item["line_number"], "type": item["type"]}
+                   for path, items in findings.get("results", {}).items() for item in items]
+    else:
+        summary = None
+    historical = history_secrets(root)
+    report = {"history_secret_scan": historical, "mypy_status": mypy.returncode, "pip_audit_status": audit.returncode,
+              "bandit_report_status": bandit.returncode, "bandit_high_status": high.returncode,
+              "secret_scan_status": secrets.returncode, "secret_findings": summary,
+              "scope": "Current tracked source and installed QA environment; no private data"}
+    (root / "quality-summary.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print("QUALITY_SUMMARY=" + json.dumps(report))
+    print("RUNTIME_LICENSES=" + json.dumps(inventory))
+    print("TYPECHECK_RESULT=" + json.dumps(mypy.stdout + mypy.stderr))
+    static = json.loads((root / "bandit.json").read_text())
+    print("BANDIT_COUNTS=" + json.dumps(static.get("metrics", {}).get("_totals", {})))
+    if mypy.returncode or audit.returncode or high.returncode or secrets.returncode:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

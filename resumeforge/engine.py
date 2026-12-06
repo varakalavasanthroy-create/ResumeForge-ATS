@@ -19,7 +19,7 @@ def extract(path):
     if p.suffix.lower() == ".docx":
         from docx import Document
 
-        doc = Document(p)
+        doc = Document(str(p))
         blocks = []
         for block in doc.iter_inner_content():
             if hasattr(block, "text"):

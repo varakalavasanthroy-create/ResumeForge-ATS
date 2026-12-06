@@ -1,9 +1,9 @@
 """Bounded local optimization jobs with private persistent inputs and checkpoints."""
 import hashlib
 import json
-import os
 import re
 import shutil
+import sys
 import threading
 import time
 import uuid
@@ -24,7 +24,7 @@ class CapacityError(ValueError):
 def storage_lease(root):
     lease = (root / "service.lock").open("a+b")
     try:
-        if os.name == "nt":
+        if sys.platform == "win32":
             import msvcrt
             if lease.tell() == 0:
                 lease.write(b"0")

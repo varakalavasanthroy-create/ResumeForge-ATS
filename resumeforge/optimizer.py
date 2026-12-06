@@ -47,7 +47,7 @@ def requirements(jd):
     rows = []
     for line in re.split(r"[;\n]", jd):
         groups = [g for g in ALIASES if any(contains(line, alias) for alias in g)]
-        current = []
+        current: list[str] = []
         last_end = None
         spans = []
         for group in groups:

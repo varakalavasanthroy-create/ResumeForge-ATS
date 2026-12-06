@@ -53,7 +53,7 @@ def verify_ledger(registry):
             registry[key]["status"] in accepted for key in contradictions
         ):
             raise ValueError("Conflicting accepted evidence records")
-    values = {}
+    values: dict[tuple[str, str], str] = {}
     for fact in registry.values():
         if fact["status"] not in accepted or "fact_key" not in fact:
             continue

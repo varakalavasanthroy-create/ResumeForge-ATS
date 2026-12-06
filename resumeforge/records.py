@@ -43,6 +43,7 @@ class Measurement(Record):
             raise ValueError("Provide both keyword counts")
         if (
             self.keywords_total is not None
+            and self.keywords_matched is not None
             and self.keywords_matched > self.keywords_total
         ):
             raise ValueError("Invalid counts")
@@ -138,8 +139,8 @@ def main():
                 raw = source.read(1_000_001)
             if len(raw) > 1_000_000:
                 raise ValueError("Record exceeds input budget")
-            model = ({"measurement": Measurement, "application": Application}[args.action]
-                     ).model_validate_json(raw)
+            model_class: type[Record] = Measurement if args.action == "measurement" else Application
+            model = model_class.model_validate_json(raw)
         print(json.dumps(journal(args.db, model), indent=2))
     except (ValueError, OSError, sqlite3.Error):
         parser.exit(2, "Journal operation failed. Validate the input record and database.\n")

@@ -6,12 +6,23 @@ import math
 import subprocess
 import tempfile
 from pathlib import Path
+from typing import TypedDict, cast
 
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import ContentStream, TextStringObject
+from pypdf.generic import ContentStream, DictionaryObject, TextStringObject
 
 from .optimizer import validate
 from .provenance import verify_source
+
+
+class TextRun(TypedDict):
+    index: int
+    text: str
+    box: tuple[float, float, float, float]
+    x: float
+    y: float
+    font: str
+    size: float
 
 
 def runs(page):
@@ -46,7 +57,7 @@ def runs(page):
     ops = stream.operations
     if not ops or len(ops) % 5:
         raise ValueError("Unsupported content sequence")
-    result = []
+    result: list[TextRun] = []
     for index in range(0, len(ops), 5):
         block = ops[index:index + 5]
         if [op for _, op in block] not in (
@@ -163,8 +174,8 @@ def native_edit(source, destination, old, fact):
         for key in ("/MediaBox", "/CropBox", "/TrimBox", "/BleedBox", "/ArtBox"):
             if original_page.get(key) != revised_page.get(key):
                 raise ValueError("Page geometry changed")
-        before_fonts = original_page["/Resources"]["/Font"]
-        after_fonts = revised_page["/Resources"]["/Font"]
+        before_fonts = cast(DictionaryObject, cast(DictionaryObject, original_page["/Resources"])["/Font"])
+        after_fonts = cast(DictionaryObject, cast(DictionaryObject, revised_page["/Resources"])["/Font"])
         if set(before_fonts) != set(after_fonts) or any(
             before_fonts[name].get_object() != after_fonts[name].get_object()
             for name in before_fonts

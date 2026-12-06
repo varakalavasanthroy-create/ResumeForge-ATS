@@ -25,3 +25,17 @@ jobs:
       - run: ruff check .
       - run: python -m build
       - run: docker build -t resumeforge .
+      - name: Install browser QA tools
+        if: matrix.python == '3.12'
+        run: |
+          pip install '.[browser]'
+          playwright install --with-deps chromium
+      - name: Verify live synthetic dashboard
+        if: matrix.python == '3.12'
+        run: python scripts/dashboard_smoke.py
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.python == '3.12'
+        with:
+          name: dashboard-smoke
+          path: artifacts/
+          retention-days: 14

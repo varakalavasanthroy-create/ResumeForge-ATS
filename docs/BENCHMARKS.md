@@ -1,0 +1,9 @@
+# Synthetic regression benchmarks
+
+Run `resumeforge benchmark --cases examples/industry_benchmarks.json --output private/benchmark.json` from a source checkout. The dataset has eleven synthetic cases covering engineering, software, finance, healthcare, marketing, research and management. It includes supported wording additions, an accepted software alternative, training-interest language, unknown eligibility and confirmed eligibility failure. Facts are explicitly synthetic user-confirmed records. Document citation integrity and native PDF behavior are tested separately.
+
+The runner executes the multi-objective controller, then compares actual baseline coverage, best coverage and eligibility with the fixture expectations. A mismatch returns a failed fixture and a nonzero CLI exit status. Reports contain measured values, stopping reasons, evaluation counts and input hashes. Weighted optimization indices and eligibility are separate fields. A candidate with full recognized-group coverage can have a confirmed eligibility failure. The passed count means fixture expectations matched; it does not mean candidates qualify for a job.
+
+Each CI Python job runs the installed benchmark command and uploads its JSON report as a synthetic-benchmark artifact retained for fourteen days. Inputs are fixed public synthetic fixtures. The runtime makes no model, checker or network call and uses a temporary checkpoint directory that is removed after the run. Output files must be new. The runner limits file size and case count and rejects unsafe or duplicate case IDs.
+
+These are functional regression checks authored for this project. They do not establish recruiter outcomes, employer ATS accuracy, real-model semantic quality or academic benchmark performance. No private resume, job description, contact information or actual application outcome is included. Broader parsing gold standards, complex document datasets and live-model evaluations remain open.

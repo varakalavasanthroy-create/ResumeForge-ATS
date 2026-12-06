@@ -1,4 +1,4 @@
-"""Restricted native Courier edits with independent Poppler verification."""
+"""Bounded native Courier-family edits with independent per-page verification."""
 import argparse
 import io
 import json
@@ -10,6 +10,7 @@ from pathlib import Path
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ContentStream, TextStringObject
 
+from .optimizer import validate
 from .provenance import verify_source
 
 
@@ -35,8 +36,10 @@ def runs(page):
         font = font.get_object()
         if set(font) - {"/Type", "/Subtype", "/BaseFont", "/Encoding"}:
             raise ValueError("Embedded or complex fonts unsupported")
-        if font.get("/BaseFont") != "/Courier" or font.get("/Subtype") != "/Type1":
-            raise ValueError("Only standard Courier is supported")
+        if font.get("/BaseFont") not in {
+            "/Courier", "/Courier-Bold", "/Courier-Oblique", "/Courier-BoldOblique"
+        } or font.get("/Subtype") != "/Type1":
+            raise ValueError("Only standard Courier-family fonts are supported")
         if font.get("/Encoding", "/StandardEncoding") != "/StandardEncoding":
             raise ValueError("Unsupported encoding")
     stream = page.get_contents()
@@ -81,42 +84,53 @@ def runs(page):
             a = old["box"]
             if box[0] < a[2] and a[0] < box[2] and box[1] < a[3] and a[1] < box[3]:
                 raise ValueError("Overlapping text")
-        result.append({"index": index + 3, "text": str(value), "box": box})
+        if result and y >= result[-1]["y"]:
+            raise ValueError("Text runs must follow descending single-column reading order")
+        result.append({"index": index + 3, "text": str(value), "box": box,
+                       "x": x, "y": y, "font": str(font_args[0]), "size": size})
     return stream, result
 
 
 def native_edit(source, destination, old, fact):
-    """Replace one complete text operand; output is written only after every check."""
+    """Replace one operand; every page is independently verified before output."""
+    import hashlib
+
     from PIL import Image, ImageChops, ImageDraw
 
     destination = Path(destination)
     if destination.exists() or destination.is_symlink():
         raise ValueError("Destination must be new")
-    verify_source(fact)
+    validate([fact])
     if fact["status"] not in {"DOCUMENT_SUPPORTED", "VERIFIED"}:
         raise ValueError("A source-supported fact is required")
     new = fact["claim"]
     if new == old or len(new) != len(old) or any(ord(c) < 32 or ord(c) > 126 for c in new):
         raise ValueError("Replacement must be different equal-length printable ASCII")
-    if Path(source).stat().st_size > 5_000_000:
+    with Path(source).open("rb") as handle:
+        raw = handle.read(5_000_001)
+    if len(raw) > 5_000_000:
         raise ValueError("PDF exceeds input budget")
-    raw = Path(source).read_bytes()
     reader = PdfReader(io.BytesIO(raw), strict=True)
-    if reader.is_encrypted or len(reader.pages) != 1:
-        raise ValueError("Only unencrypted single-page PDFs are supported")
+    if reader.is_encrypted or not 1 <= len(reader.pages) <= 5:
+        raise ValueError("Only unencrypted PDFs with one to five pages are supported")
     if set(reader.root_object) - {"/Type", "/Pages", "/Metadata"}:
         raise ValueError("Unsupported document features")
-    stream, items = runs(reader.pages[0])
-    hits = [r for r in items if r["text"] == old]
+    pages = [runs(page) for page in reader.pages]
+    hits = [(number, item) for number, (_, items) in enumerate(pages)
+            for item in items if item["text"] == old]
     if len(hits) != 1:
         raise ValueError("Replacement must select exactly one complete text run")
-    hit = hits[0]
+    selected, hit = hits[0]
+    items = pages[selected][1]
     position = items.index(hit)
     if position == 0 or items[position - 1]["text"] != fact["scope"]:
         raise ValueError("The preceding text run must identify the evidence scope")
+    heading = items[position - 1]
+    if abs(heading["x"] - hit["x"]) > 1 or not 0 < heading["y"] - hit["y"] <= 96:
+        raise ValueError("Evidence scope must be aligned directly above the edited run")
     writer = PdfWriter()
     writer.clone_document_from_reader(reader)
-    page = writer.pages[0]
+    page = writer.pages[selected]
     edited = ContentStream(page.get_contents(), writer)
     operands, operator = edited.operations[hit["index"]]
     if operator == b"Tj":
@@ -128,45 +142,72 @@ def native_edit(source, destination, old, fact):
     writer.write(output)
     revised = output.getvalue()
     parsed = PdfReader(io.BytesIO(revised), strict=True)
-    after_stream, after = runs(parsed.pages[0])
-    if [r["box"] for r in after] != [r["box"] for r in items]:
-        raise ValueError("Text origin or width changed")
-    if len(after_stream.operations) != len(stream.operations) or any(
-        before != after_op for i, (before, after_op) in enumerate(
-            zip(stream.operations, after_stream.operations, strict=True)
-        ) if i != hit["index"]
+    if len(parsed.pages) != len(reader.pages):
+        raise ValueError("Page count changed")
+    for number, ((before_stream, before), revised_page) in enumerate(
+        zip(pages, parsed.pages, strict=True)
     ):
-        raise ValueError("Unapproved content stream change")
-    expected = [new if r["text"] == old else r["text"] for r in items]
-    if [r["text"] for r in after] != expected or list(page.mediabox) != list(reader.pages[0].mediabox):
-        raise ValueError("Structural verification failed")
+        after_stream, after = runs(revised_page)
+        expected = [dict(item) for item in before]
+        if number == selected:
+            expected[position]["text"] = new
+        if after != expected:
+            raise ValueError("Text origin, width, font or parsing changed")
+        if len(after_stream.operations) != len(before_stream.operations) or any(
+            a != b for index, (a, b) in enumerate(zip(
+                before_stream.operations, after_stream.operations, strict=True
+            )) if not (number == selected and index == hit["index"])
+        ):
+            raise ValueError("Unapproved content stream change")
+        original_page = reader.pages[number]
+        for key in ("/MediaBox", "/CropBox", "/TrimBox", "/BleedBox", "/ArtBox"):
+            if original_page.get(key) != revised_page.get(key):
+                raise ValueError("Page geometry changed")
+        before_fonts = original_page["/Resources"]["/Font"]
+        after_fonts = revised_page["/Resources"]["/Font"]
+        if set(before_fonts) != set(after_fonts) or any(
+            before_fonts[name].get_object() != after_fonts[name].get_object()
+            for name in before_fonts
+        ):
+            raise ValueError("Font resources changed")
     with tempfile.TemporaryDirectory() as folder:
         base = Path(folder)
         for name, payload in (("before", raw), ("after", revised)):
             path = base / (name + ".pdf")
             path.write_bytes(payload)
-            subprocess.run(["pdftoppm", "-r", "144", "-singlefile", "-png", str(path), str(base / name)],
-                           check=True, capture_output=True, timeout=30)
             subprocess.run(["pdftotext", "-layout", str(path), str(base / (name + ".txt"))],
                            check=True, capture_output=True, timeout=30)
         before_text = (base / "before.txt").read_text()
         after_text = (base / "after.txt").read_text()
         if before_text.count(old) != 1 or after_text != before_text.replace(old, new, 1):
             raise ValueError("Independent extraction mismatch")
-        with Image.open(base / "before.png") as a, Image.open(base / "after.png") as b:
-            if a.size != b.size:
-                raise ValueError("Rendered geometry changed")
-            diff = ImageChops.difference(a.convert("RGB"), b.convert("RGB"))
-            if not diff.getbbox():
-                raise ValueError("Replacement did not render")
-            ImageDraw.Draw(diff).rectangle(tuple(round(v * 2) for v in hit["box"]), fill=0)
-            if diff.getbbox():
-                raise ValueError("Pixels changed outside approved region")
+        for number in range(len(pages)):
+            for name in ("before", "after"):
+                subprocess.run([
+                    "pdftoppm", "-r", "144", "-f", str(number + 1), "-l", str(number + 1),
+                    "-singlefile", "-png", str(base / (name + ".pdf")), str(base / name),
+                ], check=True, capture_output=True, timeout=30)
+            with Image.open(base / "before.png") as a, Image.open(base / "after.png") as b:
+                if a.size != b.size:
+                    raise ValueError("Rendered geometry changed")
+                diff = ImageChops.difference(a.convert("RGB"), b.convert("RGB"))
+                if number == selected:
+                    if not diff.getbbox():
+                        raise ValueError("Replacement did not render")
+                    ImageDraw.Draw(diff).rectangle(
+                        tuple(round(v * 2) for v in hit["box"]), fill=0
+                    )
+                if diff.getbbox():
+                    raise ValueError("Pixels changed outside approved region")
     with destination.open("xb") as target:
         target.write(revised)
-    return {"page_count": 1, "text_runs": len(items), "equal_width": True,
-            "outside_region_pixels_changed": 0, "independent_extractor": "pdftotext",
-            "independent_renderer": "pdftoppm", "source_support": verify_source(fact)}
+    return {"page_count": len(pages), "edited_page": selected + 1,
+            "text_runs": sum(len(items) for _, items in pages), "equal_width": True,
+            "verified_render_pages": len(pages), "outside_region_pixels_changed": 0,
+            "independent_extractor": "pdftotext", "independent_renderer": "pdftoppm",
+            "input_sha256": hashlib.sha256(raw).hexdigest(),
+            "output_sha256": hashlib.sha256(revised).hexdigest(),
+            "source_support": verify_source(fact)}
 
 
 def main():

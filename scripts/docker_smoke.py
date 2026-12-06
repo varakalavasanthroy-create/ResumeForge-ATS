@@ -33,7 +33,7 @@ def main():
             try:
                 http("/jobs")
                 return identifier
-            except URLError:
+            except (URLError, ConnectionError, TimeoutError):
                 time.sleep(0.1)
         subprocess.run(["docker", "stop", identifier], check=False, capture_output=True)
         raise RuntimeError("Synthetic container did not start")

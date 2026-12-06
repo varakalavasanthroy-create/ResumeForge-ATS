@@ -81,7 +81,7 @@ class JobManager:
             if len(self.records) > retained:
                 raise CapacityError("Stored jobs exceed the configured retention limit")
             self.executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="resumeforge")
-    
+
         except Exception:
             self.lease.close()
             raise
@@ -117,7 +117,7 @@ class JobManager:
         if not payload["resume"].strip() or not payload["jd"].strip():
             raise ValueError("Empty job input")
         payload = dict(payload, config=asdict(config))
-        raw = json.dumps(payload, sort_keys=True).encode()
+        raw = json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()
         if len(raw) > 300_000:
             raise ValueError("Job input exceeds byte budget")
         with self.lock:

@@ -147,3 +147,21 @@ def test_multiobjective_cli(tmp_path):
     report = json.loads((tmp_path / "report.json").read_text())
     assert report["policy"] == "multiobjective"
     assert report["best"]["internal_index"] == 66.67
+
+
+def test_time_budget_is_recorded(tmp_path, monkeypatch):
+    clock = iter([0.0, 1.0, 2.0])
+    monkeypatch.setattr("resumeforge.multiobjective.time.monotonic", lambda: next(clock))
+    result = optimize("Resume", "Python", facts(), config(seconds=0.1), tmp_path / "db")
+    assert result["stop"] == "Time limit"
+    assert result["elapsed"] >= 0.1
+    assert result["ids"] == []
+
+
+def test_seed_reproduces_history_and_pareto_front(tmp_path):
+    first = optimize("Resume", "Python; SQL", facts(), config(variants=1), tmp_path / "a")
+    second = optimize("Resume", "Python; SQL", list(reversed(facts())),
+                      config(variants=1), tmp_path / "b")
+    assert first["history"] == second["history"]
+    assert first["pareto"] == second["pareto"]
+    assert first["best"] == second["best"]

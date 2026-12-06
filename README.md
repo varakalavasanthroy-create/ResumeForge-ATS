@@ -64,6 +64,10 @@ Use `python -m resumeforge.intelligence semantic` with an explicitly installed l
 
 Use `resumeforge optimize --policy multiobjective` with your normal resume, JD, evidence and output arguments to enable weighted coverage, readability and brevity objectives. Inspect the separate metrics and Pareto history in the report. Read committed progress with `resumeforge progress --checkpoint private/multi/checkpoint.sqlite`. See [objective formulas, budgets and checkpoint compatibility](docs/MULTIOBJECTIVE.md). Coverage-only search stays the default.
 
+## Synthetic industry benchmarks
+
+Run `resumeforge benchmark --cases examples/industry_benchmarks.json --output private/benchmark.json` from the current source checkout. Eleven functional cases cover seven industries, alternatives, interest-only wording and unknown/failed eligibility. CI records actual results and preserves JSON artifacts. See [benchmark definitions and limits](docs/BENCHMARKS.md). These fixtures establish regression behavior only.
+
 ## Documents and privacy
 TXT, native text PDF and DOCX are supported CLI inputs. Image-only files require separate review. Strict binary mode returns the identical original file, with no native text-stream edits. Explicit text mode produces TXT. Keep confidential inputs and outputs in your own access-controlled directory. CLI databases and reports contain plaintext. Delete the private run directory when you finish. The app sends no resumes to third-party services. Run it as a single-user loopback service.
 

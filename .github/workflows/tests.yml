@@ -16,6 +16,12 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: pip install '.[dev]' build
       - run: python -m pytest -q --cov=resumeforge
+      - run: resumeforge benchmark --cases examples/industry_benchmarks.json --output benchmark-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-benchmark-${{ matrix.python }}
+          path: benchmark-report.json
+          retention-days: 14
       - run: ruff check .
       - run: python -m build
       - run: docker build -t resumeforge .

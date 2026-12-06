@@ -12,6 +12,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="resumeforge")
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("serve")
+    analytics = sub.add_parser("analytics")
+    analytics.add_argument("--db", type=Path, required=True)
     benchmark = sub.add_parser("benchmark")
     benchmark.add_argument("--cases", type=Path, required=True)
     benchmark.add_argument("--output", type=Path)
@@ -71,6 +73,10 @@ def main(argv=None):
         )
         return
     try:
+        if a.action == "analytics":
+            from .analytics import read_analytics
+            print(json.dumps(read_analytics(a.db), indent=2))
+            return
         if a.action == "benchmark":
             from .benchmark import run_benchmark
             result = run_benchmark(a.cases)

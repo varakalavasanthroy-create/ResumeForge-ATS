@@ -176,3 +176,98 @@ def test_independent_verification_failure_leaves_no_output(tmp_path, monkeypatch
     with pytest.raises(ValueError, match="Pixels|extraction"):
         native_edit(source, dest, "Used CFD.", fact())
     assert not dest.exists()
+
+
+@pytest.mark.parametrize("fault", [
+    "rotation", "annotation", "origin", "crop", "resources", "embedded_font",
+    "encoding", "subset", "matrix", "font_size", "glyph", "kerning", "overlap",
+    "missing_font", "hidden_text", "clipping", "page_budget", "root_action",
+])
+def test_unsupported_pdf_features_never_create_a_revised_file(tmp_path, fault):
+    from pypdf.generic import ArrayObject, NumberObject, RectangleObject
+
+    source, dest = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    fixture(source)
+    writer = PdfWriter(clone_from=source)
+    page = writer.pages[0]
+    fonts = page["/Resources"]["/Font"]["/F1"]
+    if fault == "rotation":
+        page[NameObject("/Rotate")] = NumberObject(90)
+    elif fault == "annotation":
+        page[NameObject("/Annots")] = ArrayObject([])
+    elif fault == "origin":
+        page.mediabox = RectangleObject([10, 0, 410, 300])
+    elif fault == "crop":
+        page.cropbox = RectangleObject([0, 0, 390, 300])
+    elif fault == "resources":
+        page["/Resources"][NameObject("/XObject")] = DictionaryObject()
+    elif fault == "embedded_font":
+        fonts[NameObject("/FontDescriptor")] = DictionaryObject()
+    elif fault == "encoding":
+        fonts[NameObject("/Encoding")] = NameObject("/WinAnsiEncoding")
+    elif fault == "subset":
+        fonts[NameObject("/BaseFont")] = NameObject("/ABCDEF+Courier")
+    elif fault == "page_budget":
+        page.mediabox = RectangleObject([0, 0, 2001, 300])
+    elif fault == "root_action":
+        writer.root_object[NameObject("/OpenAction")] = DictionaryObject()
+    else:
+        raw = page.get_contents().get_data()
+        changes = {
+            "matrix": (b"1 0 0 1 30 200", b"2 0 0 1 30 200"),
+            "font_size": (b"/F1 12 Tf", b"/F1 30 Tf"),
+            "glyph": (b"Used CFD.", b"Used\tCFD."),
+            "kerning": (b"(Used CFD.) Tj", b"[(Used ) 20 (CFD.)] TJ"),
+            "overlap": (b"30 200 Tm", b"30 230 Tm"),
+            "missing_font": (b"/F1 12 Tf", b"/F2 12 Tf"),
+            "hidden_text": (b"(Used CFD.) Tj", b"3 Tr (Used CFD.) Tj"),
+            "clipping": (b"30 200 Tm", b"390 200 Tm"),
+        }
+        old, new = changes[fault]
+        stream = DecodedStreamObject()
+        stream.set_data(raw.replace(old, new))
+        page.replace_contents(stream)
+    writer.write(source)
+    with pytest.raises(ValueError):
+        native_edit(source, dest, "Used CFD.", fact())
+    assert not dest.exists()
+
+
+@pytest.mark.parametrize("fault", ["geometry", "font_resource", "untouched_text"])
+def test_independent_structural_guard_rejects_unapproved_writer_changes(tmp_path, monkeypatch, fault):
+    from pypdf.generic import RectangleObject
+
+    source, dest = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    multi_fixture(source)
+    actual = PdfWriter.write
+
+    def altered(writer, stream):
+        page = writer.pages[2]
+        if fault == "geometry":
+            page.mediabox = RectangleObject([0, 0, 399, 300])
+        elif fault == "font_resource":
+            page["/Resources"]["/Font"]["/F1"][NameObject("/BaseFont")] = NameObject("/Courier-Bold")
+        else:
+            contents = DecodedStreamObject()
+            contents.set_data(page.get_contents().get_data().replace(b"Used SQL.", b"Used FEA."))
+            page.replace_contents(contents)
+        return actual(writer, stream)
+
+    monkeypatch.setattr(PdfWriter, "write", altered)
+    with pytest.raises(ValueError):
+        native_edit(source, dest, "Used CFD.", fact())
+    assert not dest.exists()
+
+
+def test_glyph_budget_and_oversized_source_fail_before_output(tmp_path):
+    source, dest = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    fixture(source)
+    item = fact()
+    item["claim"] = "Used FÉA."
+    item["citation"] = bind_source(item["scope"], item["claim"])
+    with pytest.raises(ValueError, match="ASCII"):
+        native_edit(source, dest, "Used CFD.", item)
+    source.write_bytes(b" " * 5_000_001)
+    with pytest.raises(ValueError, match="input budget"):
+        native_edit(source, dest, "Used CFD.", fact())
+    assert not dest.exists()

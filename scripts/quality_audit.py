@@ -2,6 +2,7 @@
 import hashlib
 import importlib.metadata
 import json
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -42,6 +43,27 @@ def run(command, output=None, cwd=None):
     return result
 
 
+def reviewed_locations(payload):
+    if (not isinstance(payload, dict) or set(payload) != {"schema", "locations"}
+            or payload["schema"] != 1 or not isinstance(payload["locations"], list)
+            or len(payload["locations"]) > 500):
+        raise ValueError("Invalid reviewed-secret metadata")
+    allowed = set()
+    for item in payload["locations"]:
+        if (not isinstance(item, dict) or set(item) != {"blob", "line", "type", "reason"}
+                or not re.fullmatch("[a-f0-9]{40}", item["blob"])
+                or type(item["line"]) is not int or item["line"] < 1
+                or (item["type"], item["reason"]) not in {
+                    ("Basic Auth Credentials", "synthetic_rejected_basic_auth"),
+                    ("Hex High Entropy String", "public_sha256_or_revision"),
+                }):
+            raise ValueError("Invalid reviewed-secret location")
+        if run(["git", "cat-file", "-t", item["blob"]]).stdout.strip() != "blob":
+            raise ValueError("Reviewed source blob is absent")
+        allowed.add((item["blob"], item["line"], item["type"]))
+    return allowed
+
+
 def history_secrets(root):
     """Scan unique reachable text blobs; never print blob contents or secret values."""
     objects = run(["git", "rev-list", "--objects", "--all"]).stdout.splitlines()
@@ -65,6 +87,10 @@ def history_secrets(root):
             try:
                 text = raw.decode("utf-8")
             except UnicodeDecodeError:
+                skipped += 1
+                continue
+            if names.get(sha) == "security/reviewed-secrets.json":
+                reviewed_locations(json.loads(text))
                 skipped += 1
                 continue
             if "\x00" in text:
@@ -108,7 +134,9 @@ def main():
                   "-o", str(root / "bandit.json")])
     high = run(["bandit", "-r", "resumeforge", "-lll", "-f", "json",
                 "-o", str(root / "bandit-high.json")])
-    secrets = run(["detect-secrets", "scan", "--no-verify"])
+    approved = reviewed_locations(json.loads(Path("security/reviewed-secrets.json").read_text()))
+    secrets = run(["detect-secrets", "scan", "--no-verify", "--exclude-files",
+                   "^security/reviewed-secrets[.]json$"])
     if secrets.returncode == 0:
         findings = json.loads(secrets.stdout)
         (root / "secrets.json").write_text(json.dumps(findings, indent=2), encoding="utf-8")
@@ -123,9 +151,16 @@ def main():
                  for blob, item in historical_details["results"].items()
                  for finding in item["findings"]]
     print("HISTORY_LOCATIONS=" + json.dumps(locations))
+    unreviewed = [item for item in locations
+                  if (item["blob"], item["line"], item["type"]) not in approved]
+    for item in summary or []:
+        blob = run(["git", "hash-object", "--", item["file"]]).stdout.strip()
+        if (blob, item["line"], item["type"]) not in approved:
+            unreviewed.append(item)
     report = {"history_secret_scan": historical, "mypy_status": mypy.returncode, "pip_audit_status": audit.returncode,
               "bandit_report_status": bandit.returncode, "bandit_high_status": high.returncode,
               "secret_scan_status": secrets.returncode, "secret_findings": summary,
+              "unreviewed_secret_findings": unreviewed,
               "scope": "Current tracked source and installed QA environment; no private data"}
     (root / "quality-summary.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print("QUALITY_SUMMARY=" + json.dumps(report))
@@ -133,7 +168,7 @@ def main():
     print("TYPECHECK_RESULT=" + json.dumps(mypy.stdout + mypy.stderr))
     static = json.loads((root / "bandit.json").read_text())
     print("BANDIT_COUNTS=" + json.dumps(static.get("metrics", {}).get("_totals", {})))
-    if mypy.returncode or audit.returncode or high.returncode or secrets.returncode:
+    if mypy.returncode or audit.returncode or high.returncode or secrets.returncode or unreviewed:
         raise SystemExit(1)
 
 

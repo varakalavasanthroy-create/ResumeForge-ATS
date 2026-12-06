@@ -103,6 +103,9 @@ def native_edit(source, destination, old, fact):
     if len(hits) != 1:
         raise ValueError("Replacement must select exactly one complete text run")
     hit = hits[0]
+    position = items.index(hit)
+    if position == 0 or items[position - 1]["text"] != fact["scope"]:
+        raise ValueError("The preceding text run must identify the evidence scope")
     writer = PdfWriter()
     writer.clone_document_from_reader(reader)
     page = writer.pages[0]

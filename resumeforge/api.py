@@ -1,20 +1,50 @@
-"""Loopback-only, text-only workbench with no external services."""
-
+"""Single-user local workbench and bounded private background jobs."""
+import json
+import os
 import tempfile
+import threading
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .dashboard import HTML
+from .jobs import CapacityError, JobManager
 from .optimizer import Config, metrics, optimize
 
-app = FastAPI(title="ResumeForge ATS")
-app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"]
-)
+
+@asynccontextmanager
+async def lifespan(application):
+    try:
+        yield
+    finally:
+        manager = getattr(application.state, "jobs", None)
+        if manager is not None:
+            manager.shutdown()
+            application.state.jobs = None
+
+
+app = FastAPI(title="ResumeForge ATS", lifespan=lifespan)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+manager_lock = threading.Lock()
+
+
+def get_manager():
+    with manager_lock:
+        if getattr(app.state, "jobs", None) is None:
+            try:
+                app.state.jobs = JobManager(
+                    Path(os.environ.get("RESUMEFORGE_DATA_DIR", "private/jobs")),
+                    workers=int(os.environ.get("RESUMEFORGE_WORKERS", "1")),
+                    queue_size=int(os.environ.get("RESUMEFORGE_QUEUE", "1")),
+                )
+            except (ValueError, TypeError, KeyError, OSError) as exc:
+                raise HTTPException(503, "Local job storage is unavailable") from exc
+        return app.state.jobs
 
 
 class Inputs(BaseModel):
@@ -28,17 +58,19 @@ class Inputs(BaseModel):
 async def local_requests(request: Request, call_next):
     from starlette.responses import PlainTextResponse
 
-    if request.method == "POST":
+    if request.method in {"POST", "DELETE"}:
         if request.headers.get("origin") not in (
-            None,
-            "http://localhost:8000",
-            "http://127.0.0.1:8000",
+            None, "http://localhost:8000", "http://127.0.0.1:8000"
         ):
             return PlainTextResponse("Foreign origin", status_code=403)
-        size = request.headers.get("content-length", "")
-        if not size.isdigit() or int(size) > 300000:
-            return PlainTextResponse("Request body limit", status_code=413)
-    return await call_next(request)
+        if request.method == "POST":
+            size = request.headers.get("content-length", "")
+            if not size.isdigit() or int(size) > 300000:
+                return PlainTextResponse("Request body limit", status_code=413)
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @app.post("/analyze")
@@ -50,30 +82,98 @@ def analyze(data: Inputs):
 def run(data: Inputs):
     try:
         with tempfile.TemporaryDirectory() as directory:
-            return optimize(
-                data.resume,
-                data.jd,
-                data.evidence,
-                Config(**data.config),
-                Path(directory) / "state.sqlite",
-            )
+            return optimize(data.resume, data.jd, data.evidence, Config(**data.config),
+                            Path(directory) / "state.sqlite")
     except (ValueError, TypeError, KeyError) as exc:
         raise HTTPException(422, "Invalid evidence or optimizer configuration") from exc
 
 
+@app.post("/jobs", status_code=202)
+def create_job(data: Inputs):
+    try:
+        return get_manager().create(data.model_dump())
+    except CapacityError as exc:
+        raise HTTPException(429, "Local job capacity reached") from exc
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(422, "Invalid job input, evidence or configuration") from exc
+
+
+@app.get("/jobs")
+def list_jobs():
+    return get_manager().list()
+
+
+@app.get("/jobs/{job_id}")
+def job_status(job_id: str):
+    try:
+        return get_manager().summary(job_id)
+    except KeyError as exc:
+        raise HTTPException(404, "Unknown job") from exc
+
+
+@app.post("/jobs/{job_id}/control/{action}")
+def control_job(job_id: str, action: Literal["pause", "cancel", "resume"]):
+    try:
+        return get_manager().control(job_id, action)
+    except KeyError as exc:
+        raise HTTPException(404, "Unknown job") from exc
+    except CapacityError as exc:
+        raise HTTPException(429, "Local worker queue is full") from exc
+    except (ValueError, OSError) as exc:
+        raise HTTPException(409, "Job control is unavailable in its current state") from exc
+
+
+@app.get("/jobs/{job_id}/artifacts/{kind}")
+def download_job(job_id: str, kind: Literal["resume", "report"]):
+    manager = get_manager()
+    try:
+        with manager.lock:
+            data = manager.artifact(job_id, kind).read_bytes()
+        extension = "txt" if kind == "resume" else "json"
+        return Response(data, media_type="text/plain" if kind == "resume" else "application/json",
+                        headers={"Content-Disposition":
+                                 f'attachment; filename="resumeforge-{job_id[:8]}.{extension}"'})
+    except (KeyError, FileNotFoundError) as exc:
+        raise HTTPException(404, "Verified artifact is unavailable") from exc
+    except ValueError as exc:
+        raise HTTPException(409, "Artifact integrity verification failed") from exc
+
+
+@app.get("/jobs/{job_id}/comparison")
+def comparison(job_id: str):
+    try:
+        return get_manager().comparison(job_id)
+    except (KeyError, FileNotFoundError) as exc:
+        raise HTTPException(404, "Comparison is unavailable") from exc
+    except ValueError as exc:
+        raise HTTPException(409, "Input or artifact integrity verification failed") from exc
+
+
+@app.post("/jobs/{job_id}/versions/{version}")
+def export_version(job_id: str, version: int):
+    manager = get_manager()
+    try:
+        with manager.lock:
+            data = manager.rollback(job_id, version).read_bytes()
+        return Response(data, media_type="text/plain",
+                        headers={"Content-Disposition":
+                                 f'attachment; filename="resumeforge-version-{version}.txt"'})
+    except (KeyError, FileNotFoundError) as exc:
+        raise HTTPException(404, "Version is unavailable") from exc
+    except ValueError as exc:
+        raise HTTPException(409, "Version export is unavailable or failed verification") from exc
+
+
+@app.delete("/jobs/{job_id}", status_code=204)
+def delete_job(job_id: str):
+    try:
+        get_manager().delete(job_id)
+    except KeyError as exc:
+        raise HTTPException(404, "Unknown job") from exc
+    except ValueError as exc:
+        raise HTTPException(409, "Stop the job before deleting its private files") from exc
+
+
 @app.get("/", response_class=HTMLResponse)
 def dashboard():
-    return """<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
-<title>ResumeForge ATS</title><style>body{font:17px system-ui;color:#183128;background:#f5f7f3;max-width:900px;margin:5vh auto;padding:20px}
-label{display:block;font-weight:600;margin:1em 0}textarea{display:block;width:96%;padding:12px;font:16px system-ui}
-button{background:#185540;color:white;border:0;border-radius:5px;padding:12px 20px;cursor:pointer}
-pre{white-space:pre-wrap;overflow-wrap:anywhere}small{color:#42574c}</style><h1>ResumeForge ATS</h1>
-<small>Local evidence workbench · Internal requirement coverage</small>
-<label>Resume text<textarea id=r rows=5></textarea></label><label>Full job description<textarea id=j rows=4></textarea></label>
-<label>Evidence records (JSON)<textarea id=e rows=3>[]</textarea></label>
-<label>Search settings (JSON)<textarea id=c rows=2>{}</textarea></label>
-<button onclick="run('analyze')">Analyze requirements</button> <button onclick="run('optimize')">Optimize resume</button>
-<h2>Results</h2><pre id=o aria-live=polite></pre><script>
-async function run(mode){try{o.textContent='Working…';let res=await fetch('/'+mode,{method:'POST',
-headers:{'Content-Type':'application/json'},body:JSON.stringify({resume:r.value,jd:j.value,evidence:JSON.parse(e.value),config:JSON.parse(c.value)})});
-let v=await res.json();o.textContent=JSON.stringify(v,null,2)}catch(error){o.textContent=error.message}}</script>"""
+    return HTML

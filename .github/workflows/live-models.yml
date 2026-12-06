@@ -1,0 +1,43 @@
+name: Live synthetic local models
+on:
+  workflow_dispatch:
+  push:
+    branches: [priority/local-models-live]
+    paths:
+      - scripts/live_models.py
+      - resumeforge/intelligence.py
+      - .github/workflows/live-models.yml
+permissions:
+  contents: read
+concurrency:
+  group: resumeforge-live-models
+  cancel-in-progress: false
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      RESUMEFORGE_LIVE_SYNTHETIC: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_IMPLICIT_TOKEN: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install explicit CPU inference dependencies
+        run: |
+          pip install 'torch>=2.6,<3' --index-url https://download.pytorch.org/whl/cpu
+          pip install '.[semantic]'
+      - name: Run live synthetic adapters
+        run: python scripts/live_models.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-local-models
+          path: artifacts/live-models.json
+          retention-days: 30

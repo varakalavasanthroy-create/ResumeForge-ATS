@@ -1,0 +1,258 @@
+"""Bounded local optimization jobs with private persistent inputs and checkpoints."""
+import hashlib
+import json
+import re
+import shutil
+import threading
+import time
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+from pathlib import Path
+
+from .optimizer import Config, optimize, render, validate
+from .progress import read_progress
+
+ACTIVE = {"queued", "running", "pause_requested", "cancel_requested"}
+
+
+class CapacityError(ValueError):
+    pass
+
+
+class JobManager:
+    def __init__(self, root, runner=optimize, workers=1, queue_size=1, retained=20):
+        if not 1 <= workers <= 4 or not 0 <= queue_size <= 10 or not 1 <= retained <= 100:
+            raise ValueError("Invalid local worker limits")
+        self.root = Path(root)
+        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.runner = runner
+        self.lock = threading.RLock()
+        self.records = {}
+        self.closed = False
+        self.retained = retained
+        self.capacity = threading.BoundedSemaphore(workers + queue_size)
+        for directory in sorted(self.root.iterdir()):
+            if not re.fullmatch(r"[0-9a-f]{32}", directory.name) or directory.is_symlink():
+                continue
+            if not (directory / "state.json").is_file():
+                continue
+            record = json.loads((directory / "state.json").read_text())
+            if record.get("id") != directory.name or record.get("schema") != 1:
+                raise ValueError("Invalid local job metadata")
+            Config(**record["config"])
+            record["control"] = None
+            if record["status"] in ACTIVE:
+                record["status"] = "cancelled" if record["status"] == "cancel_requested" else "paused"
+                record["error"] = "Execution interrupted; checkpoint retained"
+            self.records[record["id"]] = record
+            self._save(record)
+        if len(self.records) > retained:
+            raise CapacityError("Stored jobs exceed the configured retention limit")
+        self.executor = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="resumeforge")
+
+    def _path(self, job_id, name):
+        return self.root / job_id / name
+
+    def _save(self, record):
+        keys = ("id", "status", "config", "input_sha256", "created_at", "error")
+        state = {key: record[key] for key in keys}
+        state["schema"] = 1
+        self._atomic(self._path(record["id"], "state.json"), json.dumps(state))
+
+    @staticmethod
+    def _atomic(path, text):
+        temporary = path.with_name(path.name + ".tmp")
+        temporary.write_text(text, encoding="utf-8")
+        temporary.replace(path)
+
+    def _payload(self, record):
+        with self._path(record["id"], "input.json").open("rb") as source:
+            raw = source.read(300_001)
+        if len(raw) > 300_000 or hashlib.sha256(raw).hexdigest() != record["input_sha256"]:
+            raise ValueError("Job input integrity mismatch")
+        payload = json.loads(raw)
+        if payload["config"] != record["config"]:
+            raise ValueError("Job configuration mismatch")
+        return payload
+
+    def create(self, payload):
+        config = Config(**payload.get("config", {}))
+        validate(payload["evidence"])
+        if not payload["resume"].strip() or not payload["jd"].strip():
+            raise ValueError("Empty job input")
+        payload = dict(payload, config=asdict(config))
+        raw = json.dumps(payload, sort_keys=True).encode()
+        if len(raw) > 300_000:
+            raise ValueError("Job input exceeds byte budget")
+        with self.lock:
+            if self.closed or len(self.records) >= self.retained:
+                raise CapacityError("Local job storage capacity reached")
+            if shutil.disk_usage(self.root).free < 100_000_000:
+                raise CapacityError("Insufficient local disk space")
+            if not self.capacity.acquire(blocking=False):
+                raise CapacityError("Local worker queue is full")
+            job_id = uuid.uuid4().hex
+            record = {"id": job_id, "status": "queued", "config": asdict(config),
+                      "input_sha256": hashlib.sha256(raw).hexdigest(),
+                      "created_at": time.time(), "error": None, "control": None}
+            directory = self.root / job_id
+            try:
+                directory.mkdir(mode=0o700)
+                with (directory / "input.json").open("xb") as target:
+                    target.write(raw)
+                self.records[job_id] = record
+                self._save(record)
+                self.executor.submit(self._run, job_id, False)
+            except Exception:
+                self.records.pop(job_id, None)
+                if directory.exists():
+                    shutil.rmtree(directory)
+                self.capacity.release()
+                raise
+        return self.summary(job_id)
+
+    def _control(self, job_id):
+        with self.lock:
+            return self.records[job_id]["control"]
+
+    def _run(self, job_id, resume):
+        try:
+            with self.lock:
+                record = self.records[job_id]
+                record["status"] = (record["control"] + "_requested"
+                                    if record["control"] else "running")
+                self._save(record)
+            payload = self._payload(record)
+            result = self.runner(payload["resume"], payload["jd"], payload["evidence"],
+                                 Config(**record["config"]), self._path(job_id, "checkpoint.sqlite"),
+                                 control=lambda: self._control(job_id), resume=resume)
+            self._atomic(self._path(job_id, "best.txt"), result["text"])
+            self._atomic(self._path(job_id, "report.json"), json.dumps(result, indent=2))
+            with self.lock:
+                record["status"] = {"Paused": "paused", "Cancelled": "cancelled"}.get(
+                    result["stop"], "completed")
+                record["error"] = None
+                self._save(record)
+        except Exception:
+            with self.lock:
+                record = self.records[job_id]
+                record["status"] = "failed"
+                record["error"] = "Optimization failed; validate inputs, evidence and checkpoint"
+                try:
+                    self._save(record)
+                except OSError:
+                    pass
+        finally:
+            self.capacity.release()
+
+    def control(self, job_id, action):
+        with self.lock:
+            record = self.records[job_id]
+            if action == "resume":
+                if self.closed or record["status"] not in {"paused", "cancelled", "failed"}:
+                    raise ValueError("Job cannot be resumed in its current state")
+                if not self.capacity.acquire(blocking=False):
+                    raise CapacityError("Local worker queue is full")
+                previous = dict(record)
+                try:
+                    self._payload(record)
+                    record.update(control=None, status="queued", error=None)
+                    self._save(record)
+                    self.executor.submit(self._run, job_id, True)
+                except Exception:
+                    record.update(previous)
+                    self.capacity.release()
+                    raise
+            elif action in {"pause", "cancel"}:
+                if record["status"] not in ACTIVE:
+                    raise ValueError("Job is not active")
+                if record["control"] != "cancel":
+                    record["control"] = action
+                record["status"] = record["control"] + "_requested"
+                self._save(record)
+            else:
+                raise ValueError("Unknown job control")
+        return self.summary(job_id)
+
+    def summary(self, job_id):
+        with self.lock:
+            record = dict(self.records[job_id])
+        progress = None
+        try:
+            progress = read_progress(self._path(job_id, "checkpoint.sqlite"))
+        except (ValueError, OSError, KeyError, TypeError):
+            pass
+        return {"job_id": job_id, "status": record["status"], "error": record["error"],
+                "created_at": record["created_at"], "target": record["config"]["target"],
+                "policy": record["config"]["policy"], "progress": progress}
+
+    def list(self):
+        with self.lock:
+            ids = sorted(self.records, key=lambda key: self.records[key]["created_at"], reverse=True)
+        result = []
+        for job_id in ids:
+            try:
+                result.append(self.summary(job_id))
+            except KeyError:
+                continue
+        return result
+
+    def artifact(self, job_id, kind):
+        with self.lock:
+            record = self.records[job_id]
+            self._payload(record)
+            names = {"resume": "best.txt", "report": "report.json"}
+            if kind not in names:
+                raise ValueError("Unknown artifact")
+            path = self._path(job_id, names[kind])
+            if not path.is_file():
+                raise FileNotFoundError("No exported version yet")
+            return path
+
+    def comparison(self, job_id):
+        import difflib
+
+        with self.lock:
+            record = self.records[job_id]
+            payload = self._payload(record)
+            revised = self.artifact(job_id, "resume").read_text()
+            return {"original": payload["resume"], "optimized": revised,
+                    "diff": "".join(difflib.unified_diff(
+                        payload["resume"].splitlines(keepends=True),
+                        revised.splitlines(keepends=True), fromfile="original", tofile="selected"))}
+
+    def rollback(self, job_id, version):
+        with self.lock:
+            record = self.records[job_id]
+            if record["status"] in ACTIVE:
+                raise ValueError("Pause the job before exporting a prior version")
+            payload = self._payload(record)
+            result = optimize(payload["resume"], payload["jd"], payload["evidence"],
+                              Config(**record["config"]), self._path(job_id, "checkpoint.sqlite"))
+            if not 0 <= version < len(result["versions"]):
+                raise ValueError("Unknown version")
+            text = render(payload["resume"], result["versions"][version], validate(payload["evidence"]))
+            path = self._path(job_id, f"version-{version}.txt")
+            if path.exists() and path.read_text() != text:
+                raise ValueError("Version export integrity mismatch")
+            if not path.exists():
+                with path.open("x") as target:
+                    target.write(text)
+            return path
+
+    def delete(self, job_id):
+        with self.lock:
+            record = self.records[job_id]
+            if record["status"] in ACTIVE:
+                raise ValueError("Stop the job before deleting its private files")
+            shutil.rmtree(self.root / job_id)
+            del self.records[job_id]
+
+    def shutdown(self):
+        with self.lock:
+            self.closed = True
+            for record in self.records.values():
+                if record["status"] in ACTIVE and record["control"] != "cancel":
+                    record["control"] = "pause"
+        self.executor.shutdown(wait=True)

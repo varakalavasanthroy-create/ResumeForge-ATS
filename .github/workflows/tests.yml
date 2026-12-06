@@ -25,6 +25,9 @@ jobs:
       - run: ruff check .
       - run: python -m build
       - run: docker build -t resumeforge .
+      - name: Verify container job persistence
+        if: matrix.python == '3.12'
+        run: python scripts/docker_smoke.py
       - name: Install browser QA tools
         if: matrix.python == '3.12'
         run: |

@@ -1,4 +1,5 @@
 """Collect measured static, dependency and secret scans without printing secret values."""
+import hashlib
 import importlib.metadata
 import json
 import subprocess
@@ -69,12 +70,21 @@ def history_secrets(root):
             if "\x00" in text:
                 skipped += 1
                 continue
-            Path(folder, sha + ".txt").write_text(text, encoding="utf-8")
+            suffix = Path(names.get(sha, "source.txt")).suffix or ".txt"
+            Path(folder, sha + suffix).write_text(text, encoding="utf-8")
             scanned += 1
+        control = Path(folder, "positive-control.json")
+        token = "ghp_" + hashlib.sha256(b"synthetic detector control").hexdigest()[:36]
+        control.write_text(json.dumps({"token": token}), encoding="utf-8")
         result = run(["detect-secrets", "scan", "--no-verify", "--all-files", folder])
         if result.returncode:
             raise ValueError("Historical secret scan failed")
         findings = json.loads(result.stdout).get("results", {})
+        controls = [path for path in findings if Path(path).name == control.name]
+        if not controls:
+            raise ValueError("Historical detector positive control was not found")
+        for path in controls:
+            del findings[path]
         output = {"text_blobs_scanned": scanned, "binary_blobs_skipped": skipped, "results": {
             Path(path).stem: {"path_hint": names.get(Path(path).stem, ""), "findings": items}
             for path, items in findings.items()

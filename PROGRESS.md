@@ -8,7 +8,7 @@ The last merged implementation milestone before release consolidation is 43a5946
 
 ## Release consolidation
 
-The v0.3 release branch strengthens native PDF rejection coverage, gates novel secret findings against reviewed immutable public source locations, adds fresh-wheel entry-point validation and gathers exact-commit synthetic artifacts. Expanded tests measured 209 passing cases on Python 3.11/3.13 before final source consolidation; the full final matrix must pass before merge/publication.
+The v0.3 release branch strengthens native PDF rejection coverage, gates novel secret findings against reviewed immutable public source locations, adds fresh-wheel entry-point validation and gathers exact-commit synthetic artifacts. Expanded tests measured 209 passing cases on Python 3.11–3.13 in Verify run 47661337983, with 85% combined coverage, 94% native PDF coverage, 92% provenance/multi-objective coverage and 90% coverage-search coverage. Fresh-wheel CLI/native verification, Chromium upload/profile/outcome controls, container restart, package and Docker builds passed. The latest documentation-only revision is rechecked before merge/publication.
 
 Subprocess coverage exposed trusted dependency initialization consuming the document CPU allowance on an instrumented Python 3.12 runner. The worker now retains a 512 MB address-space cap, initializes the trusted parser before assigning an additional eight CPU seconds, and bounds total wall time at twenty seconds. Untrusted document parsing still occurs after limits are set. No unsafe fallback or general resource-limit bypass was added.
 

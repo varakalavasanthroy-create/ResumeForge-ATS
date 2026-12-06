@@ -17,7 +17,7 @@ This table distinguishes implemented behavior, measured verification and unfinis
 
 ## Measured QA
 
-The career/dashboard implementation passed 187 tests on Python 3.11–3.13 before the expanded PDF rejection suite. With branch and subprocess measurement enabled, that milestone measured 84% combined coverage. Critical search/provenance modules measured 90–92%; the newly expanded preservation tests subsequently measured 94% in a diagnostic run. Exact final totals belong to the release's coverage.json and release-evidence.json; a failed diagnostic run is not a release acceptance result.
+The expanded release implementation passed 209 tests on Python 3.11–3.13 in Verify run 47661337983. With branch and subprocess measurement enabled, it measured 85% combined coverage: native preservation 94%, provenance/multi-objective search 92%, and coverage search 90%. Fresh-wheel CLI/native verification, real Chromium controls, container restart, lint and builds passed. Exact publication totals and commit identity belong to coverage.json and release-evidence.json.
 
 The local model smoke was real inference using only synthetic text. Routine CI does not download models. Cloud and ATS tests are offline mocks/manual imports and are not presented as live measurements.
 

@@ -50,6 +50,12 @@ The internal index for this example is **100 × matched recognized groups ÷ tot
 
 This is an **internal coverage index**, not a score from a third-party checker or an employer. To measure an external change, scan the original and revised resumes against the **same unchanged job description**, using the **same checker and score category**; record both results and input hashes. Compare academic and other hard eligibility requirements separately. Keep real resumes, confidential job descriptions, and private score evidence out of the public repository.
 
+## Source citations and restricted native PDF editing
+
+Document-supported and verified claims require a scoped citation with exact text offsets and a SHA-256 of the source text. User-confirmed claims retain their self-attested status. Explicit contradictory records prevent optimization. See [source checks and native PDF usage](docs/SOURCE_AND_PDF.md).
+
+The separate `python -m resumeforge.pdf_native` CLI supports narrow, text-only standard-Courier PDFs with equal-length ASCII replacements. It checks unchanged text origins and non-target operators, independent Poppler extraction, and rendered pixels outside the approved region. Other layouts are rejected. Automatic optimization in strict mode still returns the original bytes.
+
 ## Documents and privacy
 TXT, native text PDF and DOCX are supported CLI inputs. Image-only files require separate review. Strict binary mode returns the identical original file, with no native text-stream edits. Explicit text mode produces TXT. Keep confidential inputs and outputs in your own access-controlled directory. CLI databases and reports contain plaintext. Delete the private run directory when you finish. The app sends no resumes to third-party services. Run it as a single-user loopback service.
 

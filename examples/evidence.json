@@ -1,1 +1,16 @@
-[{"id":"project-1","scope":"Synthetic beam project","claim":"Performed finite element analysis of a demonstration beam.","status":"DOCUMENT_SUPPORTED","source":"Synthetic example project record"}]
+[
+  {
+    "id": "project-1",
+    "scope": "Synthetic beam project",
+    "claim": "Performed finite element analysis of a demonstration beam.",
+    "status": "DOCUMENT_SUPPORTED",
+    "source": "Synthetic example project record",
+    "citation": {
+      "text": "Synthetic beam project\nPerformed finite element analysis of a demonstration beam.",
+      "sha256": "ddb35958bf1a772e2a55de025abafbb475d5f23c2b955d649b47c44dc9dc3802",
+      "scope": "Synthetic beam project",
+      "start": 23,
+      "end": 81
+    }
+  }
+]

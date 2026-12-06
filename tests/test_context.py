@@ -2,6 +2,7 @@ import pytest
 
 from resumeforge.context import skill_context
 from resumeforge.optimizer import Config, metrics, optimize
+from resumeforge.provenance import bind_source
 
 
 @pytest.mark.parametrize("text", [
@@ -27,5 +28,6 @@ def test_claim_instruction_rejected(tmp_path):
 def test_existing_claim_preserves_source_scope(tmp_path):
     fact = {"id":"a","scope":"Academic beam project","source":"Synthetic notebook",
             "status":"DOCUMENT_SUPPORTED","claim":"Used finite element analysis."}
+    fact["citation"] = bind_source(fact["scope"], fact["claim"])
     r = optimize("Resume", "FEA", [fact], Config(), tmp_path / "db")
     assert "Academic beam project — Used finite element analysis." in r["text"]

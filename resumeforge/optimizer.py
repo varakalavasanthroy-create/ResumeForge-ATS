@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass
 
 from .context import claim_issues, skill_context
 from .engine import contains
+from .provenance import verify_ledger
 
 ALIASES = [
     ("finite element analysis", "FEA"),
@@ -145,6 +146,7 @@ def validate(facts):
         if issues:
             raise ValueError("; ".join(issues))
         registry[fact["id"]] = dict(fact)
+    verify_ledger(registry)
     return registry
 
 

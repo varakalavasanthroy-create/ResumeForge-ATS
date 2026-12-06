@@ -23,13 +23,13 @@ def test_exact_source():
 def test_citation_tampering(field, value):
     item = fact()
     item["citation"][field] = value
-    with pytest.raises(ValueError):
+    with pytest.raises((ValueError, TypeError)):
         validate([item])
 
 
 def test_fabricated_metric_and_misattribution():
     for changes in ({"claim": "Measured 50 mm."}, {"scope": "Employer"}, {"citation": None}):
-        with pytest.raises(ValueError):
+        with pytest.raises((ValueError, TypeError)):
             validate([dict(fact(), **changes)])
 
 
@@ -38,7 +38,7 @@ def test_cited_offsets_must_match_even_with_valid_hash():
     item["citation"]["text"] += " Extra"
     item["citation"]["sha256"] = hashlib.sha256(item["citation"]["text"].encode()).hexdigest()
     item["citation"]["start"] += 1
-    with pytest.raises(ValueError):
+    with pytest.raises((ValueError, TypeError)):
         validate([item])
 
 

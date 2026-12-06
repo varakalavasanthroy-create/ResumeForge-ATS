@@ -76,3 +76,103 @@ def test_scope_mismatch_fails_closed(tmp_path):
     with pytest.raises(ValueError, match="scope"):
         native_edit(source, dest, "Used CFD.", item)
     assert not dest.exists()
+
+
+def multi_fixture(path, font="Courier", count=3, target=1, heading_x=30, heading_y=240):
+    writer = PdfWriter()
+    for number in range(count):
+        page = writer.add_blank_page(400, 300)
+        page[NameObject("/Resources")] = DictionaryObject({
+            NameObject("/Font"): DictionaryObject({
+                NameObject("/F1"): DictionaryObject({
+                    NameObject("/Type"): NameObject("/Font"),
+                    NameObject("/Subtype"): NameObject("/Type1"),
+                    NameObject("/BaseFont"): NameObject("/" + font),
+                }),
+            }),
+        })
+        heading = "Academic project" if number == target else f"Section {number}"
+        claim = "Used CFD." if number == target else "Used SQL."
+        stream = DecodedStreamObject()
+        stream.set_data((
+            f"BT /F1 12 Tf 1 0 0 1 {heading_x} {heading_y} Tm ({heading}) Tj ET\n"
+            f"BT /F1 12 Tf 1 0 0 1 30 200 Tm ({claim}) Tj ET"
+        ).encode())
+        page.replace_contents(stream)
+    writer.write(path)
+
+
+@pytest.mark.parametrize("font,target", [
+    ("Courier", 0), ("Courier-Bold", 1),
+    ("Courier-Oblique", 3), ("Courier-BoldOblique", 4),
+])
+def test_all_pages_and_courier_variants(tmp_path, font, target):
+    source, dest = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    multi_fixture(source, font, count=5, target=target)
+    before = PdfReader(source)
+    result = native_edit(source, dest, "Used CFD.", fact())
+    after = PdfReader(dest)
+    assert result["verified_render_pages"] == 5
+    assert result["edited_page"] == target + 1
+    assert len(after.pages) == len(before.pages) == 5
+    assert result["input_sha256"] != result["output_sha256"]
+    for number, page in enumerate(after.pages):
+        expected = before.pages[number].extract_text()
+        if number == target:
+            expected = expected.replace("Used CFD.", "Used FEA.")
+        assert page.extract_text() == expected
+
+
+@pytest.mark.parametrize("x,y", [(130, 240), (30, 290), (30, 160)])
+def test_scope_spatial_mismatch_or_reading_order_rejected(tmp_path, x, y):
+    source, dest = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    multi_fixture(source, heading_x=x, heading_y=y)
+    with pytest.raises(ValueError):
+        native_edit(source, dest, "Used CFD.", fact())
+    assert not dest.exists()
+
+
+def test_page_budget_and_unsupported_other_page(tmp_path):
+    source, dest = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    multi_fixture(source, count=6)
+    with pytest.raises(ValueError, match="five pages"):
+        native_edit(source, dest, "Used CFD.", fact())
+    multi_fixture(source)
+    writer = PdfWriter(clone_from=source)
+    stream = DecodedStreamObject()
+    stream.set_data(b"q Q")
+    writer.pages[2].replace_contents(stream)
+    writer.write(source)
+    with pytest.raises(ValueError, match="sequence"):
+        native_edit(source, dest, "Used CFD.", fact())
+    assert not dest.exists()
+
+
+@pytest.mark.parametrize("fault", ["pixels", "extraction"])
+def test_independent_verification_failure_leaves_no_output(tmp_path, monkeypatch, fault):
+    from pathlib import Path
+
+    from PIL import Image
+
+    import resumeforge.pdf_native as module
+
+    source, dest = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    multi_fixture(source)
+    actual = subprocess.run
+
+    def altered(args, **kwargs):
+        result = actual(args, **kwargs)
+        if fault == "pixels" and args[0] == "pdftoppm" and args[-1].endswith("after"):
+            path = Path(args[-1] + ".png")
+            with Image.open(path) as image:
+                image = image.convert("RGB")
+                image.putpixel((0, 0), (0, 0, 0))
+                image.save(path)
+        if fault == "extraction" and args[0] == "pdftotext" and args[-1].endswith("after.txt"):
+            Path(args[-1]).write_text("Unapproved extraction")
+        return result
+
+    monkeypatch.setattr(module.subprocess, "run", altered)
+    with pytest.raises(ValueError, match="Pixels|extraction"):
+        native_edit(source, dest, "Used CFD.", fact())
+    assert not dest.exists()

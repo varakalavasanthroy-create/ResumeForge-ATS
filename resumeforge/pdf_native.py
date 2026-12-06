@@ -14,9 +14,15 @@ from .provenance import verify_source
 
 
 def runs(page):
+    allowed = {"/Type", "/Parent", "/Resources", "/MediaBox", "/Contents",
+               "/CropBox", "/TrimBox", "/BleedBox", "/ArtBox", "/Rotate"}
+    if set(page) - allowed:
+        raise ValueError("Unsupported page features")
     if page.get("/Rotate", 0) or page.get("/Annots"):
         raise ValueError("Rotation and annotations are unsupported")
     width, height = float(page.mediabox.width), float(page.mediabox.height)
+    if not (0 < width <= 2000 and 0 < height <= 2000):
+        raise ValueError("Page exceeds rendering budget")
     if list(page.mediabox) != [0, 0, width, height]:
         raise ValueError("Unsupported page origin")
     for key in ("/CropBox", "/TrimBox", "/BleedBox", "/ArtBox"):
@@ -92,6 +98,8 @@ def native_edit(source, destination, old, fact):
     new = fact["claim"]
     if new == old or len(new) != len(old) or any(ord(c) < 32 or ord(c) > 126 for c in new):
         raise ValueError("Replacement must be different equal-length printable ASCII")
+    if Path(source).stat().st_size > 5_000_000:
+        raise ValueError("PDF exceeds input budget")
     raw = Path(source).read_bytes()
     reader = PdfReader(io.BytesIO(raw), strict=True)
     if reader.is_encrypted or len(reader.pages) != 1:

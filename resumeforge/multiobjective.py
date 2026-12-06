@@ -150,13 +150,15 @@ def optimize_multi(original, jd, facts, config, db, input_hashes=None, strict=Fa
                 evaluated += 1
                 coverage = candidate["objectives"]["coverage"]
                 eligible = coverage > parent["objectives"]["coverage"]
-                improves = (eligible and coverage >= state["selected"]["objectives"]["coverage"]
-                            and candidate["optimization_index"] - state["selected"]["optimization_index"] >= config.gain)
+                nonregression = coverage >= state["selected"]["objectives"]["coverage"]
+                gain = candidate["optimization_index"] - state["selected"]["optimization_index"]
+                improves = eligible and nonregression and gain >= config.gain
                 state["history"].append({
                     "round": state["round"], "ids": candidate_ids, "sha256": digest,
                     "score": coverage, "optimization_index": candidate["optimization_index"],
                     "objectives": candidate["objectives"], "gate_passed": True,
-                    "improvement": improves,
+                    "improvement": improves, "coverage_nonregression": nonregression,
+                    "weighted_gain": gain, "minimum_gain": config.gain,
                     "reason": "Supported requirement gain" if eligible else "No new requirement coverage",
                 })
                 if eligible:

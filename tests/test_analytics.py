@@ -5,6 +5,7 @@ from contextlib import closing
 import pytest
 
 from resumeforge.analytics import rate, read_analytics, summarize
+from resumeforge.cli import main as cli_main
 from resumeforge.records import Application, journal, main
 
 
@@ -120,3 +121,12 @@ def test_cli_invalid_record_does_not_print_private_values(tmp_path, monkeypatch,
     with pytest.raises(SystemExit):
         main()
     assert "PRIVATE-SYNTHETIC-MARKER" not in capsys.readouterr().err
+
+
+def test_installed_analytics_cli(tmp_path, capsys):
+    db = tmp_path / "events"
+    journal(db, app(application_id="one", cohort="optimized", interviewed=True))
+    cli_main(["analytics", "--db", str(db)])
+    result = json.loads(capsys.readouterr().out)
+    assert result["overall"]["interview"]["known"] == 1
+    assert "Sensitive synthetic employer" not in json.dumps(result)

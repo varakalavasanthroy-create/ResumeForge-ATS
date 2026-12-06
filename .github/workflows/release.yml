@@ -43,7 +43,8 @@ jobs:
           python -m pip install build twine
           python -m build
           python -m twine check --strict dist/*
-          sha256sum dist/* > dist/SHA256SUMS
+          cd dist
+          sha256sum *.whl *.tar.gz > SHA256SUMS
       - name: Publish GitHub release once
         env:
           GH_TOKEN: ${{ github.token }}

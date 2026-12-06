@@ -8,6 +8,7 @@ import sqlite3
 import time
 from dataclasses import asdict, dataclass
 
+from .context import claim_issues, skill_context
 from .engine import contains
 
 ALIASES = [
@@ -78,7 +79,8 @@ def metrics(text, jd):
         {
             "quote": line,
             "alternatives": list(group),
-            "match": any(contains(text, a) for a in group),
+            "match": any(skill_context(text, a)["supported"] for a in group),
+            "context": {a: skill_context(text, a) for a in group},
             "literal": any(contains(text, a) and contains(line, a) for a in group),
         }
         for line, group in rows
@@ -139,6 +141,9 @@ def validate(facts):
                 )
         if fact["id"] in registry:
             raise ValueError("Duplicate evidence ID")
+        issues = claim_issues(fact)
+        if issues:
+            raise ValueError("; ".join(issues))
         registry[fact["id"]] = dict(fact)
     return registry
 

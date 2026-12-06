@@ -56,6 +56,10 @@ Document-supported and verified claims require a scoped citation with exact text
 
 The separate `python -m resumeforge.pdf_native` CLI supports narrow, text-only standard-Courier PDFs with equal-length ASCII replacements. It checks unchanged text origins and non-target operators, independent Poppler extraction, and rendered pixels outside the approved region. Other layouts are rejected. Automatic optimization in strict mode still returns the original bytes.
 
+## Opt-in local semantic and model suggestions
+
+Use `python -m resumeforge.intelligence semantic` with an explicitly installed local embedding model, or `select` with an installed local Ollama chat model and your evidence ledger. See [local model setup and boundaries](docs/LOCAL_MODELS.md). Sentence Transformers is an optional dependency and loads existing local model directories. Similarity scores and model selections are suggestions. Evidence validation remains authoritative. Default tests use offline mocks and perform no model downloads.
+
 ## Documents and privacy
 TXT, native text PDF and DOCX are supported CLI inputs. Image-only files require separate review. Strict binary mode returns the identical original file, with no native text-stream edits. Explicit text mode produces TXT. Keep confidential inputs and outputs in your own access-controlled directory. CLI databases and reports contain plaintext. Delete the private run directory when you finish. The app sends no resumes to third-party services. Run it as a single-user loopback service.
 

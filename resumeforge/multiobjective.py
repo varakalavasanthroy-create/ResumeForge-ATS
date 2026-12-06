@@ -95,6 +95,7 @@ def optimize_multi(original, jd, facts, config, db, input_hashes=None, strict=Fa
                      "seen": [baseline["sha256"]], "evaluations": 1,
                      "baseline": metrics(original, jd), "stop": None, "elapsed": 0}
         prior_elapsed = state["elapsed"]
+        was_finished = bool(state["stop"])
 
         def save():
             conn.execute("INSERT OR REPLACE INTO snapshot VALUES(1,?)", (json.dumps(state),))
@@ -178,7 +179,7 @@ def optimize_multi(original, jd, facts, config, db, input_hashes=None, strict=Fa
             recorded = json.loads(conn.execute("SELECT state FROM snapshot WHERE id=1").fetchone()[0])
             if recorded != state:
                 raise ValueError("Another process advanced the checkpoint")
-        if state["stop"] != "Time limit" and not row:
+        if not was_finished:
             state["elapsed"] = prior_elapsed + time.monotonic() - started
         save()
         text = render(original, state["ids"], registry)

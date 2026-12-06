@@ -112,7 +112,7 @@ class OpenAISelection:
             raise ValueError("Unsupported, duplicate or fabricated evidence selection")
         usage = data.get("usage", {})
         if not isinstance(usage, dict):
-            raise ValueError("Invalid usage record")
+            raise TypeError("Invalid usage record")
         usage = {key: usage[key] for key in ("input_tokens", "output_tokens", "total_tokens")
                  if key in usage}
         if any(type(value) is not int or value < 0 for value in usage.values()):

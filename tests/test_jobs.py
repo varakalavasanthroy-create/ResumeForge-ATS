@@ -204,3 +204,18 @@ def test_core_control_preserves_default_callers_and_requires_explicit_resume(tmp
     assert paused["stop"] == "Paused"
     assert optimize(*args)["stop"] == "Paused"
     assert optimize(*args, resume=True)["best"]["internal_index"] == 100
+
+
+def test_worker_failure_is_sanitized_and_can_be_resumed(tmp_path):
+    def broken(*args, **kwargs):
+        raise RuntimeError("PRIVATE-SYNTHETIC-ERROR")
+    manager = JobManager(tmp_path, runner=broken)
+    try:
+        job_id = manager.create(payload())["job_id"]
+        failed = wait(manager, job_id, {"failed"})
+        assert "PRIVATE-SYNTHETIC-ERROR" not in json.dumps(failed)
+        manager.runner = optimize
+        manager.control(job_id, "resume")
+        assert wait(manager, job_id, {"completed"})["progress"]["best_coverage"] == 100
+    finally:
+        manager.shutdown()

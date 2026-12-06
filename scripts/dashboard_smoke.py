@@ -1,6 +1,7 @@
 """Exercise the real offline dashboard with synthetic inputs and save a screenshot."""
 import json
 import os
+import socket
 import subprocess
 import sys
 import tempfile
@@ -17,17 +18,23 @@ def main():
     output.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory() as directory:
         environment = dict(os.environ, RESUMEFORGE_DATA_DIR=str(Path(directory) / "jobs"))
+        with socket.socket() as reservation:
+            reservation.bind(("127.0.0.1", 0))
+            port = reservation.getsockname()[1]
+        base_url = f"http://127.0.0.1:{port}/"
         server = subprocess.Popen(
             [sys.executable, "-m", "uvicorn", "resumeforge.api:app",
-             "--host", "127.0.0.1", "--port", "8000", "--no-access-log"],
+             "--host", "127.0.0.1", "--port", str(port), "--no-access-log"],
             env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         try:
             opener = build_opener(ProxyHandler({}))
             ready = False
             for _ in range(100):
+                if server.poll() is not None:
+                    raise RuntimeError("Synthetic dashboard process exited")
                 try:
-                    with opener.open("http://127.0.0.1:8000/", timeout=1) as response:
+                    with opener.open(base_url, timeout=1) as response:
                         ready = response.status == 200
                     if ready:
                         break
@@ -42,7 +49,7 @@ def main():
                 page.on("pageerror", lambda error: errors.append(str(error)))
                 page.on("request", lambda request: requests.append(request.url))
                 try:
-                    page.goto("http://127.0.0.1:8000/")
+                    page.goto(base_url)
                     page.locator("#r").fill("Synthetic applicant\nPython")
                     page.locator("#j").fill("Python; FEA; SQL")
                     page.locator("summary", has_text="Career evidence").click()
@@ -59,8 +66,10 @@ def main():
                     page.wait_for_function(
                         "document.getElementById('selected').textContent.includes('finite element analysis')"
                     )
-                    assert page.locator("#baseline").inner_text() == "33.33"
-                    assert page.locator("#coverage").inner_text() == "66.67"
+                    baseline = float(page.locator("#baseline").inner_text())
+                    selected = float(page.locator("#coverage").inner_text())
+                    assert baseline == 33.33
+                    assert selected == 66.67
                     assert "Evidence-supported improvement ceiling" in page.locator("#reason").inner_text()
                     page.get_by_role("button", name="Load recorded candidates").click()
                     page.wait_for_function("document.querySelectorAll('#history tr').length > 0")
@@ -69,11 +78,11 @@ def main():
                     receipt.value.save_as(output / "optimized-synthetic.txt")
                     assert "finite element analysis" in (output / "optimized-synthetic.txt").read_text()
                     assert errors == []
-                    assert all(url.startswith("http://127.0.0.1:8000/") for url in requests)
+                    assert all(url.startswith(base_url) for url in requests)
                     (output / "dashboard-smoke.json").write_text(json.dumps({
                         "synthetic": True, "browser_errors": errors,
-                        "all_page_requests_loopback": True, "baseline_coverage": 33.33,
-                        "selected_coverage": 66.67, "download_verified": True,
+                        "all_page_requests_loopback": True, "baseline_coverage": baseline,
+                        "selected_coverage": selected, "download_verified": True,
                     }, indent=2))
                 finally:
                     page.screenshot(path=str(output / "dashboard.png"), full_page=True)

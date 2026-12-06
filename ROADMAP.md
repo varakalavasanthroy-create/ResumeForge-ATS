@@ -28,3 +28,5 @@ The ten requested priority stages have working components and explicit limits in
 ## P3
 
 Collect voluntary, access-controlled application outcome records over time. Compare explicitly defined cohorts with uncertainty and confounding variables. Do not fabricate conversion data, a hiring probability or a causal effect. No real-world effectiveness result has been measured.
+
+Tracked acceptance issues: [source provenance](../../issues/19), [broader native PDFs](../../issues/20), [embedding objectives](../../issues/21), [guided document UI](../../issues/22), [authorized live interfaces](../../issues/23), [PyPI publishing](../../issues/24), and [observed outcome validation](../../issues/25).

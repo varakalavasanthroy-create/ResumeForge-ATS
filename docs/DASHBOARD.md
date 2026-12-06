@@ -4,7 +4,7 @@ Run `resumeforge serve` and open http://127.0.0.1:8000. The dashboard accepts re
 
 The selected policy determines the displayed internal metric. Coverage and the weighted multi-objective index are shown separately. Neither is an employer ATS score. Progress reflects committed optimizer work, including candidates, rejections, history and stopping reasons. A paused request becomes paused when the optimizer acknowledges a safe checkpoint. Cancelled jobs can resume only through an explicit resume action.
 
-The selected TXT, report JSON and exact before/after diff are downloadable. Version export checks the saved inputs and historical evidence before writing a separate file; it does not replace the current best. Resume and JD file uploads and native PDF candidate editing are not part of this text interface.
+The selected TXT, report JSON and exact before/after diff are downloadable. Version export checks the saved inputs and historical evidence before writing a separate file; it does not replace the current best. Local PDF/DOCX/TXT uploads extract into reviewed text. Native PDF candidate editing remains a separate restricted CLI. Saved evidence profiles, manual receipt history and application outcomes are available in the career panel.
 
 ## Storage and limits
 
@@ -18,6 +18,6 @@ Docker Compose uses an owned named volume for /home/forge/data with a nonroot us
 
 ## Measured verification
 
-The branch suite measured 137 passing tests and 85% overall coverage on Python 3.12, with Python 3.11 and 3.13 also passing. CI builds the package and container, runs the installed benchmark CLI, starts the real Uvicorn app and operates it through Chromium using synthetic data. The browser checks actual progress, selected text download, no page errors and loopback-only requests. A separate Docker test verifies that completed jobs survive a container restart with the same dedicated volume.
+The earlier jobs-only milestone measured 137 passing tests and 85% overall coverage on Python 3.12, with Python 3.11 and 3.13 also passing. CI builds the package and container, runs the installed benchmark CLI, starts the real Uvicorn app and operates it through Chromium using synthetic data. The browser checks actual progress, selected text download, no page errors and loopback-only requests. A separate Docker test verifies that completed jobs survive a container restart with the same dedicated volume.
 
 The dashboard-smoke CI artifact contains a screenshot, measured JSON, container restart JSON and a synthetic optimized TXT. These are actual test outputs, with no personal resume or JD. Eleven cross-industry benchmark cases remain functional regressions, not recruitment effectiveness measurements.

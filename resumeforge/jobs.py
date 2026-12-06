@@ -47,6 +47,8 @@ def file_hash(path):
 
 class JobManager:
     def __init__(self, root, runner=optimize, workers=1, queue_size=1, retained=20):
+        if any(type(value) is not int for value in (workers, queue_size, retained)):
+            raise TypeError("Local worker limits must be integers")
         if not 1 <= workers <= 4 or not 0 <= queue_size <= 10 or not 1 <= retained <= 100:
             raise ValueError("Invalid local worker limits")
         self.root = Path(root)
@@ -259,11 +261,13 @@ class JobManager:
         with self.lock:
             record = self.records[job_id]
             payload = self._payload(record)
-            revised = self.artifact(job_id, "resume").read_text()
-            return {"original": payload["resume"], "optimized": revised,
-                    "diff": "".join(difflib.unified_diff(
-                        payload["resume"].splitlines(keepends=True),
-                        revised.splitlines(keepends=True), fromfile="original", tofile="selected"))}
+            revised = self.artifact(job_id, "resume").read_bytes().decode("utf-8")
+            lines = difflib.unified_diff(
+                payload["resume"].splitlines(keepends=True), revised.splitlines(keepends=True),
+                fromfile="original", tofile="selected")
+            diff = "".join(line if line.endswith("\\n") else line + "\\n\\\\ No newline at end of file\\n"
+                           for line in lines)
+            return {"original": payload["resume"], "optimized": revised, "diff": diff}
 
     def rollback(self, job_id, version):
         with self.lock:

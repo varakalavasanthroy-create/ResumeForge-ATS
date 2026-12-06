@@ -12,7 +12,7 @@ def bind_source(scope, claim):
 def verify_source(fact):
     citation = fact.get("citation")
     if not isinstance(citation, dict):
-        raise ValueError("Document-supported claims require a citation")
+        raise TypeError("Document-supported claims require a citation")
     text = citation.get("text")
     if not isinstance(text, str) or len(text) > 1_000_000:
         raise ValueError("Invalid source text")
@@ -53,7 +53,7 @@ def verify_ledger(registry):
             continue
         key = (fact["scope"], fact["fact_key"])
         if not isinstance(key[1], str) or not isinstance(fact.get("value"), str):
-            raise ValueError("Structured facts require string keys and values")
+            raise TypeError("Structured facts require string keys and values")
         if key in values and values[key] != fact["value"]:
             raise ValueError("Contradictory values within the same scope")
         values[key] = fact["value"]

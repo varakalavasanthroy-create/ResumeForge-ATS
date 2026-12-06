@@ -21,7 +21,7 @@ jobs:
           mkdir -p artifacts
           python -m pytest -q --cov=resumeforge --cov-report=term-missing --cov-report=json:artifacts/coverage.json --cov-report=xml:artifacts/coverage.xml
       - run: resumeforge benchmark --cases examples/industry_benchmarks.json --output benchmark-report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: synthetic-benchmark-${{ matrix.python }}
           path: benchmark-report.json
@@ -43,7 +43,7 @@ jobs:
       - name: Verify live synthetic dashboard
         if: matrix.python == '3.12'
         run: python scripts/dashboard_smoke.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && matrix.python == '3.12'
         with:
           name: dashboard-smoke

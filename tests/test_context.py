@@ -3,6 +3,7 @@ import pytest
 from resumeforge.context import skill_context
 from resumeforge.optimizer import Config, metrics, optimize
 
+
 @pytest.mark.parametrize("text", [
     "No Python experience", "Interested in Python training",
     "Plan to learn Python", "Only exposure to Python",

@@ -13,7 +13,7 @@ resumeforge verify --resume examples/resume.txt --jd examples/optimization-jd.tx
 resumeforge serve
 ```
 
-Open http://127.0.0.1:8000 for the text dashboard, or /docs for the POST /analyze and /optimize schemas. Docker users can run `docker compose up --build`. API requests use temporary storage. CLI runs keep local reports and checkpoints.
+Open http://127.0.0.1:8000 for the text dashboard, or /docs for the POST /analyze and /optimize schemas. Docker users can run `docker compose up --build`. Synchronous analysis uses temporary storage. Background dashboard jobs keep private local checkpoints and reports. See [dashboard controls, storage and measured browser checks](docs/DASHBOARD.md).
 
 ## Optimization
 ```mermaid

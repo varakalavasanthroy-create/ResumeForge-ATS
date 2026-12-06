@@ -35,8 +35,8 @@ def runtime_inventory():
     return sorted(rows, key=lambda row: row["name"].casefold())
 
 
-def run(command, output=None):
-    result = subprocess.run(command, check=False, text=True, capture_output=True, timeout=300)
+def run(command, output=None, cwd=None):
+    result = subprocess.run(command, check=False, text=True, capture_output=True, timeout=300, cwd=cwd)
     if output is not None:
         Path(output).write_text(result.stdout + result.stderr, encoding="utf-8")
     return result
@@ -76,7 +76,7 @@ def history_secrets(root):
         control = Path(folder, "positive-control.json")
         token = "ghp_" + hashlib.sha256(b"synthetic detector control").hexdigest()[:36]
         control.write_text(json.dumps({"token": token}), encoding="utf-8")
-        result = run(["detect-secrets", "scan", "--no-verify", "--all-files", folder])
+        result = run(["detect-secrets", "scan", "--no-verify", "--all-files", "."], cwd=folder)
         if result.returncode:
             raise ValueError("Historical secret scan failed")
         findings = json.loads(result.stdout).get("results", {})

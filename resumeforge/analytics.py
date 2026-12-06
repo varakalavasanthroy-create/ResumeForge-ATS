@@ -80,8 +80,8 @@ def main():
     args = parser.parse_args()
     try:
         print(json.dumps(read_analytics(args.db), indent=2))
-    except (ValueError, OSError) as exc:
-        parser.exit(2, "Cannot summarize the application journal. Validate its records.\\n")
+    except (ValueError, OSError):
+        parser.exit(2, "Cannot summarize the application journal. Validate its records.\n")
 
 
 if __name__ == "__main__":

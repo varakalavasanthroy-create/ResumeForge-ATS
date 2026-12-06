@@ -196,7 +196,7 @@ def test_progress_summary_has_no_resume_or_claim_text(tmp_path, capsys):
 
 def test_progress_missing_database_is_never_created(tmp_path):
     db = tmp_path / "missing"
-    with pytest.raises(sqlite3.OperationalError):
+    with pytest.raises(ValueError, match="checkpoint"):
         read_progress(db)
     assert not db.exists()
 

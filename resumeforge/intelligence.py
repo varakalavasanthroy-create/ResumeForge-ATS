@@ -154,8 +154,11 @@ class SemanticMatcher:
                 raise ValueError("Encoder dimension changed")
             for text, vector in zip(missing, vectors, strict=True):
                 self.cache[text] = vector
-            while len(self.cache) > 256:
-                del self.cache[next(iter(self.cache))]
+            for cached in list(self.cache):
+                if len(self.cache) <= 256:
+                    break
+                if cached not in texts:
+                    del self.cache[cached]
         rows = []
         for requirement in requirements:
             scores = [sum(a * b for a, b in zip(

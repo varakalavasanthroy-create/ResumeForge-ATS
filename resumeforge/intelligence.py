@@ -69,7 +69,10 @@ class Ollama:
         allowed = {key: f for key, f in registry.items()
                    if f["status"] in {"VERIFIED", "DOCUMENT_SUPPORTED", "USER_CONFIRMED"}}
         data = self.transport("/api/chat", {
-            "model": self.model, "stream": False, "format": "json", "keep_alive": 0,
+            "model": self.model, "stream": False, "keep_alive": 0,
+            "format": {"type": "object", "properties": {
+                "evidence_ids": {"type": "array", "items": {"type": "string"}}
+            }, "required": ["evidence_ids"], "additionalProperties": False},
             "options": {"temperature": 0, "seed": 42, "num_predict": 512, "num_ctx": 4096},
             "messages": [
                 {"role": "system", "content": "Select relevant evidence IDs for the job. "
@@ -108,6 +111,13 @@ class SentenceEmbeddings:
 
     def encode(self, texts):
         check_texts(texts)
+        lengths = self.encoder.tokenizer(
+            texts, add_special_tokens=True, truncation=False, padding=False
+        )["input_ids"]
+        limit = self.encoder.max_seq_length
+        if (type(limit) is not int or limit < 1 or len(lengths) != len(texts)
+                or any(len(tokens) > limit for tokens in lengths)):
+            raise ValueError("Input exceeds the local model token limit; split it explicitly")
         values = self.encoder.encode(texts, batch_size=8, show_progress_bar=False)
         return check_vectors(values.tolist(), len(texts))
 

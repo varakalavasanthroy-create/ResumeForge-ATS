@@ -36,6 +36,20 @@ The synthetic engineering case starts at one of three groups and ends at two of 
 
 Run `resumeforge optimize --help` for limits and `--config` for JSON overrides. Use the same inputs and config with `resume-run` after interruption. Use `rollback --version 0` with the same arguments to export the baseline into the output directory. Defaults are 95 internal points, 50 rounds, five variants, five stagnant rounds, one worker and zero API spend.
 
+## Worked example: what actually increases the score
+
+Compare the same [synthetic resume](examples/resume.txt) with the same [synthetic job description](examples/optimization-jd.txt), before and after adding a statement from the [evidence ledger](examples/evidence.json).
+
+| Recognized requirement group | Before | After |
+| --- | --- | --- |
+| Python | Matched | Matched |
+| FEA (finite element analysis) | Unmatched | Matched by a scoped project statement |
+| SQL | Unmatched | Unmatched; no supporting evidence |
+
+The internal index for this example is **100 × matched recognized groups ÷ total recognized groups**. Coverage went from **1/3 (33.33%)** to **2/3 (66.67%)**. The added project statement already existed in the evidence ledger; the optimizer made that evidence visible on the resume. Repeating keywords does not add a second match for the same group. Review matches for context: a hit is not proof of proficiency, and the index excludes unsupported or unrecognized job-description language from its scoring model. See the [optimized resume](examples/optimized.txt) and [before/after report](examples/optimization-report.json).
+
+This is an **internal coverage index**, not a score from a third-party checker or an employer. To measure an external change, scan the original and revised resumes against the **same unchanged job description**, using the **same checker and score category**; record both results and input hashes. Compare academic and other hard eligibility requirements separately. Keep real resumes, confidential job descriptions, and private score evidence out of the public repository.
+
 ## Documents and privacy
 TXT, native text PDF and DOCX are supported CLI inputs. Image-only files require separate review. Strict binary mode returns the identical original file, with no native text-stream edits. Explicit text mode produces TXT. Keep confidential inputs and outputs in your own access-controlled directory. CLI databases and reports contain plaintext. Delete the private run directory when you finish. The app sends no resumes to third-party services. Run it as a single-user loopback service.
 

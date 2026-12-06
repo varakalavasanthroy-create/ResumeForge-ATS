@@ -11,6 +11,7 @@ from resumeforge.api import app
 from resumeforge.cli import main
 from resumeforge.multiobjective import frontier
 from resumeforge.optimizer import Config, optimize
+from resumeforge.progress import read_progress
 
 
 def facts():
@@ -177,3 +178,32 @@ def test_multiobjective_api_entry_point():
     assert response.status_code == 200
     assert response.json()["policy"] == "multiobjective"
     assert response.json()["evaluations"] <= 5
+
+
+def test_progress_summary_has_no_resume_or_claim_text(tmp_path, capsys):
+    db = tmp_path / "snapshot with spaces"
+    result = optimize("Private synthetic original", "Python", facts(), config(), db)
+    summary = read_progress(db)
+    assert summary["target"] == 100
+    assert summary["status"] == "completed"
+    assert summary["candidates"] == len(result["history"])
+    assert summary["best_optimization_index"] == result["best"]["optimization_index"]
+    assert "Private synthetic original" not in json.dumps(summary)
+    assert "Academic project" not in json.dumps(summary)
+    main(["progress", "--checkpoint", str(db)])
+    assert json.loads(capsys.readouterr().out) == summary
+
+
+def test_progress_missing_database_is_never_created(tmp_path):
+    db = tmp_path / "missing"
+    with pytest.raises(sqlite3.OperationalError):
+        read_progress(db)
+    assert not db.exists()
+
+
+def test_legacy_progress_keeps_missing_limits_unknown(tmp_path):
+    optimize("Resume", "Python", facts(), Config(), tmp_path / "db")
+    result = read_progress(tmp_path / "db")
+    assert result["policy"] == "coverage"
+    assert result["target"] is None
+    assert result["best_optimization_index"] == 100

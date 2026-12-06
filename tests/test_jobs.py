@@ -219,3 +219,26 @@ def test_worker_failure_is_sanitized_and_can_be_resumed(tmp_path):
         assert wait(manager, job_id, {"completed"})["progress"]["best_coverage"] == 100
     finally:
         manager.shutdown()
+
+
+def test_partial_submission_failure_leaves_no_stale_worker_or_permit(tmp_path, monkeypatch):
+    manager = JobManager(tmp_path)
+    original_submit = manager.executor.submit
+    pending = []
+
+    def uncertain(function, *args):
+        pending.append((function, args))
+        raise RuntimeError("Synthetic submission failure")
+
+    try:
+        monkeypatch.setattr(manager.executor, "submit", uncertain)
+        with pytest.raises(RuntimeError):
+            manager.create(payload())
+        assert manager.list() == []
+        function, args = pending.pop()
+        function(*args)
+        monkeypatch.setattr(manager.executor, "submit", original_submit)
+        job_id = manager.create(payload())["job_id"]
+        assert wait(manager, job_id, {"completed"})["progress"]["best_coverage"] == 100
+    finally:
+        manager.shutdown()

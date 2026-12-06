@@ -26,7 +26,7 @@ def fixture(path, font="Courier", operator="Tj"):
     stream = DecodedStreamObject()
     stream.set_data(("BT /F1 12 Tf 1 0 0 1 30 240 Tm (Academic project) Tj ET\n"
                      "BT /F1 12 Tf 1 0 0 1 30 200 Tm " + show + " ET").encode())
-    page[NameObject("/Contents")] = stream
+    page.replace_contents(stream)
     writer.write(path)
 
 
@@ -37,17 +37,7 @@ def fact():
 
 
 @pytest.mark.parametrize("operator", ["Tj", "TJ"])
-def test_native_edit_and_independent_checks(tmp_path, operator, monkeypatch):
-    original_run = subprocess.run
-
-    def diagnostic_run(args, **kwargs):
-        result = original_run(args, **kwargs)
-        if args[0] == "pdftotext":
-            from pathlib import Path
-            print("Synthetic extracted text", repr(Path(args[-1]).read_text()))
-        return result
-
-    monkeypatch.setattr(subprocess, "run", diagnostic_run)
+def test_native_edit_and_independent_checks(tmp_path, operator):
     source, dest = tmp_path / "a.pdf", tmp_path / "b.pdf"
     fixture(source, operator=operator)
     original = source.read_bytes()

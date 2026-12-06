@@ -5,6 +5,9 @@ from dataclasses import asdict
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
+
+from resumeforge.api import app
 
 from resumeforge.cli import main
 from resumeforge.multiobjective import frontier
@@ -165,3 +168,13 @@ def test_seed_reproduces_history_and_pareto_front(tmp_path):
     assert first["history"] == second["history"]
     assert first["pareto"] == second["pareto"]
     assert first["best"] == second["best"]
+
+
+def test_multiobjective_api_entry_point():
+    response = TestClient(app).post("/optimize", json={
+        "resume": "Resume", "jd": "Python", "evidence": facts(),
+        "config": {"policy": "multiobjective", "max_evaluations": 5},
+    })
+    assert response.status_code == 200
+    assert response.json()["policy"] == "multiobjective"
+    assert response.json()["evaluations"] <= 5

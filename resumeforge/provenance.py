@@ -28,6 +28,12 @@ def verify_source(fact):
         raise ValueError("Invalid source span")
     if text[start:end] != fact["claim"]:
         raise ValueError("Claim differs from cited source span")
+    line_start = text.rfind("\\n", 0, start) + 1
+    line_end = text.find("\\n", start)
+    if line_end < 0:
+        line_end = len(text)
+    if end > line_end or text[line_start:line_end].strip() != fact["claim"]:
+        raise ValueError("Claim must retain the complete cited source line and its qualifiers")
     return {"support": "exact_source_span", "sha256": citation["sha256"],
             "scope": scope, "start": start, "end": end,
             "source_authenticity_verified": False}

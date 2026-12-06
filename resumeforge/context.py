@@ -38,6 +38,4 @@ def claim_issues(fact):
     issues = []
     if INSTRUCTION.search(fact["claim"]):
         issues.append("Instruction-like content in evidence")
-    if fact.get("status") == "CONTRADICTED":
-        issues.append("Contradicted evidence")
     return issues

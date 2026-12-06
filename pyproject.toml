@@ -3,9 +3,10 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 [project]
 name = "resumeforge-ats"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.11"
 description = "Local, evidence-constrained resume tailoring"
+readme = "README.md"
 license = "MIT"
 dependencies = ["pypdf>=6.10,<7", "python-docx>=1.2,<2", "fastapi>=0.120,<1", "uvicorn>=0.32,<1", "Pillow>=11,<14"]
 [project.optional-dependencies]

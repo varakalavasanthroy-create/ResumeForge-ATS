@@ -111,8 +111,27 @@ class Config:
     seconds: float = 60
     seed: int = 42
     cost: float = 0
+    policy: str = "coverage"
+    coverage_weight: float = 0.8
+    readability_weight: float = 0.1
+    brevity_weight: float = 0.1
+    max_evaluations: int = 2500
+    beam_width: int = 5
 
     def __post_init__(self):
+        import math
+
+        counts = (self.rounds, self.variants, self.patience, self.seed,
+                  self.max_evaluations, self.beam_width)
+        if any(type(v) is not int for v in counts):
+            raise TypeError("Search counts and seed must be integers")
+        weights = (self.coverage_weight, self.readability_weight, self.brevity_weight)
+        if (self.policy not in {"coverage", "multiobjective"}
+                or not 1 <= self.max_evaluations <= 10000
+                or not 1 <= self.beam_width <= 50
+                or any(type(w) not in (int, float) or not math.isfinite(w) or w < 0 for w in weights)
+                or not math.isclose(sum(weights), 1, abs_tol=1e-9)):
+            raise ValueError("Invalid optimization policy, weights or evaluation budget")
         if not (
             0 <= self.target <= 100
             and 1 <= self.rounds <= 500
@@ -169,10 +188,15 @@ def verify(candidate, original, ids, facts):
 def optimize(original, jd, facts, config, db, input_hashes=None, strict=False):
     if not original.strip() or not jd.strip():
         raise ValueError("Empty input")
+    if config.policy == "multiobjective":
+        from .multiobjective import optimize_multi
+        return optimize_multi(original, jd, facts, config, db, input_hashes, strict)
     registry = validate(facts)
+    legacy_config = {key: value for key, value in asdict(config).items()
+                     if key in {"target", "rounds", "variants", "patience", "gain", "seconds", "seed", "cost"}}
     identity = sha(
         json.dumps(
-            [original, jd, facts, asdict(config), input_hashes, strict], sort_keys=True
+            [original, jd, facts, legacy_config, input_hashes, strict], sort_keys=True
         ).encode()
     )
     conn = sqlite3.connect(db, timeout=2)

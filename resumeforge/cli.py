@@ -12,6 +12,8 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="resumeforge")
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("serve")
+    progress = sub.add_parser("progress")
+    progress.add_argument("--checkpoint", type=Path, required=True)
     for action in (
         "analyze",
         "eligibility",
@@ -42,6 +44,12 @@ def main(argv=None):
                     "max-seconds",
                     "seed",
                     "max-cost",
+                    "policy",
+                    "coverage-weight",
+                    "readability-weight",
+                    "brevity-weight",
+                    "max-evaluations",
+                    "beam-width",
                 ),
                 strict=True,
             ):
@@ -60,6 +68,10 @@ def main(argv=None):
         )
         return
     try:
+        if a.action == "progress":
+            from .progress import read_progress
+            print(json.dumps(read_progress(a.checkpoint), indent=2))
+            return
         original, jd = extract(a.resume), extract(a.jd)
         hashes = {"resume": digest(a.resume), "jd": digest(a.jd)}
         if a.action in ("analyze", "eligibility"):

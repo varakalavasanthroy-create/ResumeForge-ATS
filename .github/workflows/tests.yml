@@ -33,6 +33,18 @@ jobs:
         run: |
           pip install '.[browser]'
           playwright install --with-deps chromium
+      - name: Prepare readable dashboard source
+        if: matrix.python == '3.12'
+        run: |
+          python - <<'PY'
+          import ast, json, subprocess
+          from pathlib import Path
+          module = ast.parse(Path("resumeforge/dashboard.py").read_text())
+          html = next(ast.literal_eval(node.value) for node in module.body if isinstance(node, ast.Assign))
+          formatted = subprocess.run(["npx", "--yes", "--package", "prettier@3", "prettier", "--parser", "html"], input=html, text=True, capture_output=True, check=True).stdout
+          source = '"""Offline text dashboard with local job controls."""\n\nHTML = r"""' + formatted + '"""\n'
+          print("DASHBOARD_FORMAT_JSON=" + json.dumps(source))
+          PY
       - name: Verify live synthetic dashboard
         if: matrix.python == '3.12'
         run: python scripts/dashboard_smoke.py

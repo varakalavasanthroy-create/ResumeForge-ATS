@@ -28,7 +28,9 @@ def read_progress(db):
         scores = [state["baseline"].get("internal_index")]
         scores.extend(item.get("score") for item in history if item.get("improvement"))
         best = max((score for score in scores if score is not None), default=None)
-    return {"status": "completed" if state.get("stop") else "checkpointed",
+    status = {"Paused": "paused", "Cancelled": "cancelled"}.get(
+        state.get("stop"), "completed" if state.get("stop") else "checkpointed")
+    return {"status": status,
             "policy": policy, "round": state["round"], "candidates": len(history),
             "accepted_improvements": accepted, "other_candidates": len(history) - accepted,
             "best_optimization_index": best, "target": limits.get("target"),

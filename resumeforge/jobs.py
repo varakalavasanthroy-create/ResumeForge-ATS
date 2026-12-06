@@ -176,7 +176,7 @@ class JobManager:
                     "report": hashlib.sha256(report_text.encode()).hexdigest(),
                 }
                 self._save(record)
-        except Exception:
+        except Exception:  # noqa: BLE001 -- Worker boundary sanitizes all private input errors.
             with self.lock:
                 record = self.records[job_id]
                 record["status"] = "failed"

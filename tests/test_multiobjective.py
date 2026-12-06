@@ -8,7 +8,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from resumeforge.api import app
-
 from resumeforge.cli import main
 from resumeforge.multiobjective import frontier
 from resumeforge.optimizer import Config, optimize

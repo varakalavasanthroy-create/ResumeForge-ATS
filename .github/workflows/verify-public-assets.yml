@@ -1,0 +1,25 @@
+name: Verify public v0.3 assets
+on:
+  push:
+    branches: [verification/v0.3-public-assets]
+permissions:
+  contents: read
+jobs:
+  public-download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/verify_public_release.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-release-verification
+          path: artifacts/public-release-verification.json
+          retention-days: 90

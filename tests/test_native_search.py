@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from contextlib import closing
 
 import pytest
 from test_pdf_native import fact, multi_fixture
@@ -50,7 +51,7 @@ def test_crash_and_mutated_checkpoint(run, tmp_path, monkeypatch):
             main(["optimize", *run])
     assert not (out / "best.pdf").exists()
     main(["resume-run", *run])
-    with sqlite3.connect(out / "checkpoint.sqlite") as db:
+    with closing(sqlite3.connect(out / "checkpoint.sqlite")) as db, db:
         state = json.loads(db.execute("select state from snapshot").fetchone()[0])
         state["history"][0]["verification"]["edited_page"] = 4
         db.execute("update snapshot set state=?", (json.dumps(state),))

@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from contextlib import closing
 from typing import ClassVar
 
 import pytest
@@ -67,7 +68,7 @@ def test_model_files_and_runtime_drift(model, monkeypatch):
 @pytest.mark.parametrize("target", ["vectors", "snapshot"])
 def test_changed_vector_or_comparison(model, target):
     run(model)
-    with sqlite3.connect(model.parent / "db") as db:
+    with closing(sqlite3.connect(model.parent / "db")) as db, db:
         if target == "vectors":
             db.execute("update vectors set checksum='changed'")
         else:
@@ -112,3 +113,10 @@ def test_cli_text_only_and_replay(model, tmp_path):
     for action in ("optimize", "verify", "resume-run"):
         main([action, *args, "--policy", "multiobjective"])
     assert "for analysis" in (tmp_path / "out/best.txt").read_text()
+
+
+def test_repeated_input_still_obeys_work_limit(model):
+    with pytest.raises(ValueError, match="128 lines"):
+        optimize_multi("Resume", "Python\n" * 128, [], config(), model.parent / "bounded",
+                       semantic=SemanticObjective(model, 0.2))
+    assert Encoder.calls == []

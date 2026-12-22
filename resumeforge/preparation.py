@@ -30,8 +30,9 @@ def materials(jd, facts):
         for item in relevant:
             if item["id"] not in references:
                 references.append(item["id"])
+            supported = next(t for t in terms if skill_context(item["claim"], t)["supported"])
             questions.append({"id": item["id"], "requirement": row["quote"],
-                              "question": f"How did you use {skill} in {item['scope']}? "
+                              "question": f"How did you use {supported} in {item['scope']}? "
                                           "What was your role, and what limits applied?"})
     evidence = [{k: registry[key][k] for k in ("id", "scope", "claim", "status")}
                 for key in references]

@@ -93,7 +93,8 @@ def optimize_multi(original, jd, facts, config, db, input_hashes=None, strict=Fa
             state = json.loads(row[0])
             if state.get("identity") != identity or state.get("schema") != SCHEMA:
                 raise ValueError("Checkpoint belongs to different inputs, policy or schema")
-            if (state["ids"] != state["selected"]["ids"]
+            if (state["baseline"]["requirements"] != metrics(original, jd)["requirements"]
+                    or state["ids"] != state["selected"]["ids"]
                     or state["ids"] != state["versions"][-1]
                     or state.get("semantic") != getattr(semantic, "identity", None)):
                 raise ValueError("Checkpoint selection or semantic identity changed")

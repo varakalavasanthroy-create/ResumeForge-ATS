@@ -41,6 +41,8 @@ class SemanticObjective:
         original_lines = [s.strip() for s in original.splitlines() if s.strip()]
         requirements = [s.strip() for s in jd.splitlines() if s.strip()]
         claims = {k: v["claim"] for k, v in registry.items() if v["status"] in ACCEPTED}
+        if len(original_lines) + len(requirements) + len(claims) > 128:
+            raise ValueError("Combined semantic input exceeds 128 lines")
         texts = list(dict.fromkeys(requirements + original_lines + list(claims.values())))
         check_texts(texts)
         model = fingerprint(self.path)

@@ -1,6 +1,7 @@
 import hashlib
 import json
 import sqlite3
+from contextlib import closing
 from dataclasses import asdict
 from pathlib import Path
 
@@ -118,7 +119,7 @@ def test_legacy_checkpoint_identity_is_preserved(tmp_path):
 def test_recovery_from_unfinished_round_boundary(tmp_path):
     args = ("Resume", "Python; SQL", facts(), config(), tmp_path / "db")
     complete = optimize(*args)
-    with sqlite3.connect(tmp_path / "db") as conn:
+    with closing(sqlite3.connect(tmp_path / "db")) as conn, conn:
         state = json.loads(conn.execute("SELECT state FROM snapshot").fetchone()[0])
         state["stop"] = None
         conn.execute("UPDATE snapshot SET state=?", (json.dumps(state),))
@@ -130,7 +131,7 @@ def test_recovery_from_unfinished_round_boundary(tmp_path):
 def test_checkpoint_candidate_tampering_rejected(tmp_path):
     args = ("Resume", "Python", facts(), config(), tmp_path / "db")
     optimize(*args)
-    with sqlite3.connect(tmp_path / "db") as conn:
+    with closing(sqlite3.connect(tmp_path / "db")) as conn, conn:
         state = json.loads(conn.execute("SELECT state FROM snapshot").fetchone()[0])
         state["selected"]["optimization_index"] = 999
         conn.execute("UPDATE snapshot SET state=?", (json.dumps(state),))

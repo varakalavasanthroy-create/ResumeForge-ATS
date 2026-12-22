@@ -39,3 +39,12 @@ def test_write_once_cli(tmp_path):
     assert json.loads(out.read_text())["study_roadmap"][0]["topic"] == "SQL"
     with pytest.raises(SystemExit):
         main(args)
+
+
+def test_interview_question_uses_supported_alternative():
+    claim = {"id": "lab", "scope": "Lab", "source": "Synthetic",
+             "claim": "Used Docker for machine learning.", "status": "USER_CONFIRMED"}
+    result = materials("AWS or Docker; machine learning", [claim])
+    assert "Docker" in result["interview_questions"][0]["question"]
+    assert "AWS" not in result["interview_questions"][0]["question"]
+    assert result["study_roadmap"] == []

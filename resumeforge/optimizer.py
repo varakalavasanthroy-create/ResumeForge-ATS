@@ -177,6 +177,8 @@ class Config:
 def validate(facts):
     registry = {}
     for fact in facts:
+        if not isinstance(fact, dict):
+            raise TypeError("An evidence record must be an object")
         for key in ("id", "scope", "claim", "status", "source"):
             value = fact.get(key)
             if (

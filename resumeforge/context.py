@@ -5,7 +5,7 @@ from .engine import normalize
 
 CAUTION = re.compile(
     r"\b(no|not|never|without|lack\w*|unfamiliar|interested|interest|"
-    r"aspir\w*|want\w*|plan\w*|wish\w*|learn\w*|beginner|"
+    r"aspir\w*|want\w*|plan\w*|wish\w*|(?<!machine )learn\w*|beginner|"
     r"sin|nunca|sans|aucune?|kein[e]?|ohne|didn['’]t|haven['’]t|hasn['’]t|"
     r"target(?:ed)?|expected|projected|hypothetical|proposed|exposure|observ\w*|shadow\w*|introduct\w*|training|coursework)\b"
 )

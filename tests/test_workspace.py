@@ -1,6 +1,7 @@
 import hashlib
 import json
 import time
+from contextlib import closing
 
 import pytest
 from fastapi.testclient import TestClient
@@ -108,7 +109,7 @@ def test_private_profile_integrity_and_bounded_revision_retention(tmp_path):
         record = facts()
         record[0]["claim"] = f"Used FEA in synthetic study {number}."
         revision = workspace.profile(record, revision)["revision"]
-    with sqlite3.connect(workspace.path) as connection:
+    with closing(sqlite3.connect(workspace.path)) as connection, connection:
         assert connection.execute("SELECT COUNT(*) FROM profiles").fetchone()[0] == 20
         connection.execute("UPDATE profiles SET payload=? WHERE id=(SELECT MAX(id) FROM profiles)",
                            (json.dumps(facts()),))

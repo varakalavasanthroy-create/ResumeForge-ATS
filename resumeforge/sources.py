@@ -122,6 +122,8 @@ def approve(document, heading, line, ident, reviewer, *, reviewed=False):
 
 
 def registered(fact):
+    if not isinstance(fact, dict):
+        return False
     citation = fact.get("citation")
     return (str(fact.get("source", "")).startswith("registry:")
             or isinstance(citation, dict) and bool(

@@ -1,0 +1,29 @@
+name: Desktop compatibility
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install '.[dev]'
+      - name: Exercise offline functionality without native PDF tools
+        run: >-
+          python -m pytest -q
+          tests/test_context.py tests/test_provenance.py tests/test_preparation.py
+          tests/test_semantic_search.py tests/test_benchmark.py tests/test_analytics.py
+          tests/test_engine.py
+      - run: resumeforge benchmark --cases examples/industry_benchmarks.json --output benchmark-report.json

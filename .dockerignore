@@ -1,13 +1,8 @@
-.git
-.venv
-.env*
-private
-reports
-artifacts
-dist
-build
-__pycache__
-.pytest_cache
-.mypy_cache
-.coverage*
-*.sqlite*
+# Send only wheel sources to the builder. Exclude private files anywhere else.
+**
+!Dockerfile
+!pyproject.toml
+!README.md
+!LICENSE
+!resumeforge/
+!resumeforge/*.py

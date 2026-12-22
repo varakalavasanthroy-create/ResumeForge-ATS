@@ -1,120 +1,161 @@
-# ResumeForge ATS
+<h1 align="center">
+  <img src="docs/images/resumeforge.svg" width="100%" alt="ResumeForge ATS — local resume workbench">
+</h1>
 
-A local resume workbench with evidence gates, reproducible optimization and separate internal and external measurements. It supports candidates across industries through scoped evidence records and an extensible skill taxonomy.
+<p align="center">
+  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="#run-the-example">CLI</a> ·
+  <a href="docs/DASHBOARD.md">Dashboard</a> ·
+  <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/releases/tag/v0.3.0">v0.3.0</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
 
-**Status: verified MVP / prerelease.** A high internal index does not establish eligibility, an employer's ATS score or a hiring probability. Source support is checked mechanically; document authenticity and factual truth still require human review.
+**ResumeForge ATS** helps you tailor a resume to a job description using facts you can back up. Run it locally, see which requirements match, and review the exact text the optimizer adds. The core workflow needs no API key or paid service.
 
-## Install and run
+## One project, one new match
 
-Use Python 3.11–3.13 in a virtual environment. From a source checkout:
+The [sample job](examples/optimization-jd.txt) asks for Python and finite element analysis (FEA), with SQL preferred. The [resume](examples/resume.txt) already lists Python. A [project record](examples/evidence.json) supplies the missing FEA experience.
 
-~~~sh
-python -m venv .venv
-# Activate .venv using your shell's activation command.
-python -m pip install -e '.[dev]'
-python -m pytest --cov=resumeforge
+![Dashboard comparison of the synthetic resume before and after adding the beam project’s finite element analysis statement](docs/images/comparison.png)
+
+**Coverage goes from 1 of 3 to 2 of 3.** SQL stays unmatched because there’s no evidence for it. The optimizer stops there, even with a target of 95. [Inspect the report](examples/optimization-report.json) · [Read the selected text](examples/optimized.txt)
+
+> [!IMPORTANT]
+> Coverage measures the share of recognized requirements that match. It cannot predict an employer’s ATS score or a hiring decision. Eligibility checks run separately. Review the original sources for accuracy and authenticity.
+
+## Quick start
+
+Use **Python 3.11–3.13** and Git. The [v0.3.0 prerelease](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/releases/tag/v0.3.0) includes a wheel, source archive, checksums and test reports. To run from source on macOS or Linux, use the following commands.
+
+```sh
+git clone https://github.com/varakalavasanthroy-create/ResumeForge-ATS.git
+cd ResumeForge-ATS
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
 resumeforge serve
-~~~
+```
 
-Open http://127.0.0.1:8000 for the dashboard and http://127.0.0.1:8000/docs for OpenAPI. The server is intended for one local user. No paid service is needed for the core workflow.
+On Windows, use `py -3.12 -m venv .venv` and `.\.venv\Scripts\Activate.ps1` in PowerShell for the two environment steps.
 
-The [GitHub release](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/releases/tag/v0.3.0) supplies a wheel, sdist, checksums, measured reports, screenshot and synthetic PDF examples. PyPI publication has not been authorized or configured.
+**Keep the dashboard on loopback.** This single-user service stores jobs and career records in plaintext. Protect the `private/` directory, Docker volume and backups.
 
-## What works
+Open the [dashboard](http://127.0.0.1:8000) or [API docs](http://127.0.0.1:8000/docs). To try the example above, load `examples/resume.txt`, wait for extraction, then load `examples/optimization-jd.txt`. Paste the contents of `examples/evidence.json` into **Career evidence** and select **Start optimization**.
 
-| Area | Implemented behavior |
+<details>
+<summary><strong>Docker and local storage</strong></summary>
+
+From the repository root, run `docker compose up --build` and open the same dashboard URL. Compose binds to loopback and runs as a nonroot user with a read-only root filesystem, one CPU, a 512 MB limit and a persistent data volume.
+
+Deleting inactive jobs or records from the dashboard does not securely erase copies. See [storage and controls](docs/DASHBOARD.md).
+
+</details>
+
+## Run the example
+
+![A beam with a finite element mesh connects to a highlighted line on a resume](docs/images/beam-project.webp)
+
+*AI illustration of the [beam project](examples/evidence.json). The optimizer copies the project’s exact statement into the resume.*
+
+From the activated environment, use a fresh output directory for each new run.
+
+```sh
+resumeforge optimize \
+  --resume examples/resume.txt \
+  --jd examples/optimization-jd.txt \
+  --evidence examples/evidence.json \
+  --policy multiobjective \
+  --output private/demo
+```
+
+| Output in `private/demo/` | What to inspect |
 | --- | --- |
-| Ingestion | Local PDF, DOCX and UTF-8 TXT extraction with byte, archive, page, memory and time bounds |
-| Evidence | Scoped immutable candidate reconstruction, exact source-text spans/hashes, qualification context and explicit contradiction gates |
-| Eligibility | Reviewed unchanged-JD quotes with pass/fail/unknown gates; unknown is separate from failure |
-| Matching | Literal groups, supported alternatives, context exclusions, optional embedding cosine suggestions |
-| Optimization | Seeded coverage search or explicit weighted multi-objective/Pareto search, deduplication, budgets, best retention and checkpoints |
-| Local AI | Existing local Sentence Transformers models and loopback Ollama embeddings/evidence-ID selection; real synthetic inference verified |
-| Cloud AI | Separate disabled-by-default OpenAI adapter, exact-request consent and bounded attempts; mocked only |
-| PDF preservation | Separate native editor for restricted one-to-five-page Courier-family PDFs with independent all-page text/render checks |
-| Dashboard | Local file upload, actual progress, pause/cancel/resume, comparisons, downloads and verified version export |
-| Career records | Revision-checked evidence profile, application events, hash-bound manual checker receipts and observed outcome analytics |
-| Release QA | Python matrix, branch/subprocess coverage, lint, types, advisory/static/secret scans, browser and container restart tests |
+| `best.txt` | Original resume plus the selected claim, attributed to its project |
+| `report.json` | Matched requirements, candidate history and stopping reason |
+| `checkpoint.sqlite` | Committed rounds and saved versions for recovery |
 
-The automatic optimizer appends verbatim attributed evidence. It does not invent achievements or freely rewrite factual claims. Similarity and model selections remain suggestions and cannot promote unverified evidence into professional experience.
+<details>
+<summary><strong>Verify the result, inspect progress or resume a run</strong></summary>
 
-## Try a synthetic optimization
+```sh
+resumeforge verify \
+  --resume examples/resume.txt \
+  --jd examples/optimization-jd.txt \
+  --evidence examples/evidence.json \
+  --policy multiobjective \
+  --output private/demo
 
-~~~sh
-resumeforge analyze --resume examples/resume.txt --jd examples/jd.txt --manifest examples/manifest.json
-resumeforge optimize --resume examples/resume.txt --jd examples/optimization-jd.txt --evidence examples/evidence.json --policy multiobjective --output private/demo
-resumeforge verify --resume examples/resume.txt --jd examples/optimization-jd.txt --evidence examples/evidence.json --policy multiobjective --output private/demo
 resumeforge progress --checkpoint private/demo/checkpoint.sqlite
-~~~
+```
 
-The synthetic example improves recognized requirement coverage from **1/3 (33.33%)** to **2/3 (66.67%)** by adding an existing scoped FEA statement. SQL remains unsupported. The search stops at its evidence ceiling, below the configured target. [Before/after report](examples/optimization-report.json) · [selected text](examples/optimized.txt).
+Verification should print `Verified against inputs and scoped evidence`. Use the same inputs, policy and output path with `resume-run` to continue an interrupted search. Use `rollback --version 0` with those arguments to export the baseline separately. [Checkpoint rules](docs/MULTIOBJECTIVE.md)
 
-The default CLI policy is coverage. The dashboard's editable settings initially select multi-objective search. Its index combines coverage, a line-length readability heuristic and a brevity heuristic. These metrics are shown separately. Defaults are target 95, fifty rounds, five variants, patience five, seed 42 and zero paid calls. Limits and weights are configurable through flags, JSON and dashboard settings. See [formulas and checkpoint compatibility](docs/MULTIOBJECTIVE.md).
+To try a separate eligibility review, run the example with its reviewed manifest.
 
-Use the original inputs and configuration with resume-run to continue a paused/interrupted checkpoint. Use rollback --version N to export a verified historical version separately. The dashboard's controls distinguish a requested pause/cancel from an acknowledged checkpoint.
+```sh
+resumeforge analyze --resume examples/resume.txt --jd examples/jd.txt --manifest examples/manifest.json
+```
 
-## Architecture
+A missing answer stays `unknown`. The sample’s grade requirement fails because one reported GPA is below the stated minimum.
 
-~~~mermaid
-flowchart LR
-    D[Untrusted local documents] --> I[Bounded ingestion worker]
-    J[Complete unchanged JD] --> M[Requirement matching]
-    I --> M
-    E[Scoped evidence and source spans] --> G[Factual gates]
-    M --> C[Python optimization controller]
-    G --> C
-    C --> V[Candidate verification]
-    V --> S[Separate objectives and Pareto selection]
-    S --> H[SQLite checkpoints and versions]
-    H --> C
-    H --> U[CLI / FastAPI / local dashboard]
-    U --> A[Private applications and manual receipts]
-~~~
+</details>
 
-~~~mermaid
+## How selection works
+
+![The sample has two gaps. Project evidence supports FEA, so the optimizer adds that statement and leaves SQL unmatched.](docs/images/evidence-flow.svg)
+
+1. **Review the inputs.** Extract text from a PDF, DOCX or UTF-8 TXT file and compare it with the complete job description. Confirm the reading order and any qualifications in the source.
+2. **Check each claim.** Document-supported records must match the cited source span and scope. The optimizer rejects explicit contradictions and appends selected claims verbatim. User-confirmed claims remain self-attested.
+3. **Compare versions.** The CLI defaults to requirement coverage. The dashboard starts with a weighted index of 80% coverage, 10% line readability and 10% brevity. [See the formulas and search limits](docs/MULTIOBJECTIVE.md).
+4. **Keep the best result.** Pause, resume or cancel a job, compare the exact diff, then download the selected text and report. You can export an earlier version separately.
+
+<details>
+<summary><strong>Architecture and search defaults</strong></summary>
+
+```mermaid
 flowchart TD
-    B[Hash and assess baseline] --> O[Find supported deficiencies]
-    O --> R[Generate distinct evidence selections]
-    R --> F{Factual and document gates pass?}
-    F -- No --> X[Reject and record]
-    F -- Yes --> Q[Measure separate internal objectives]
-    Q --> K{Defensible improvement?}
-    K -- Yes --> P[Retain best and checkpoint]
-    K -- No --> X
-    P --> T{Target, ceiling or budget reached?}
-    X --> T
-    T -- No --> O
-    T -- Yes --> Z[Report actual best and stopping reason]
-~~~
+    A[Local documents] --> B[Bounded text extraction]
+    B --> C[Requirement matching]
+    J[Unchanged job description] --> C
+    D[Scoped evidence] --> E[Citation and contradiction checks]
+    C --> F[Candidate search]
+    E --> F
+    F --> G[Verify and rank candidates]
+    G --> H[(SQLite checkpoints)]
+    H -->|Next round| F
+    H --> I[CLI and local dashboard]
+```
 
-## Document and model boundaries
+The search starts with seed 42, up to 50 rounds, five variants per round, patience of five rounds and zero paid calls. The multi-objective policy tracks the Pareto frontier and keeps coverage from regressing. [Search configuration](docs/MULTIOBJECTIVE.md) · [Job lifecycle](docs/LIVE_JOBS.md)
 
-CLI strict mode returns identical original PDF/DOCX bytes when an automatic edit cannot be proved safe. Explicit --preserve-layout text produces TXT. The separate native PDF editor clones the source and changes one complete Tj or single-string TJ operand. It requires equal ASCII length/width, source-backed scope, supported font resources and geometry, independent Poppler extraction and zero changed pixels outside the approved region on every page. Embedded subsets, proportional fonts, graphics, annotations and arbitrary layouts are rejected. It never rasterizes an optimized resume.
+</details>
 
-Poppler's pdftotext and pdftoppm must be installed for native verification. See [source and PDF limits](docs/SOURCE_AND_PDF.md), [ingestion limits](docs/INGESTION.md), and scripts/pdf_demo.py for a synthetic demonstration. Genuine LaTeX optimization and editable DOCX rewriting remain unimplemented.
+<details>
+<summary><strong>Document formats, optional models and external scores</strong></summary>
 
-Optional semantic dependencies are installed with python -m pip install -e '.[semantic]'. Supply an existing local model directory; runtime loading does not download a model or trust remote code. Ollama requires an explicitly installed local model and a numeric loopback endpoint. See [local setup](docs/LOCAL_MODELS.md) and [actual live validation](docs/LIVE_MODEL_VALIDATION.md). The opt-in QA workflow records public model revisions and digests. [Cloud consent and limitations](docs/CLOUD_MODELS.md) are separate from the zero-cost optimizer.
+| Area | Scope |
+| --- | --- |
+| [File extraction](docs/INGESTION.md) | The dashboard accepts up to 5 MB per file and exports TXT. Image-only documents require separate OCR. |
+| [Native PDF editing](docs/SOURCE_AND_PDF.md) | Strict CLI optimization preserves original PDF/DOCX bytes. Use `--preserve-layout text` for TXT. A separate editor supports equal-width edits in restricted one-to-five-page Courier PDFs. It checks every page using Poppler’s `pdftotext` and `pdftoppm`. Editable DOCX and LaTeX rewriting remain open. |
+| [Local models](docs/LOCAL_MODELS.md) | Optional Sentence Transformers and loopback Ollama offer suggestions using models you install. See [synthetic model checks](docs/LIVE_MODEL_VALIDATION.md). |
+| [Cloud models](docs/CLOUD_MODELS.md) | The OpenAI adapter defaults to zero calls, requires consent for the exact request and has mock-only test coverage. |
+| [External checkers](docs/EXTERNAL_CHECKERS.md) | Import receipts manually. Comparisons require the same provider, score label and unchanged job description. No live checker upload runs here. |
+| [Application history](docs/CAREER_DASHBOARD.md) | Record outcomes and review cohort counts, missing data and [observational statistics](docs/OUTCOME_ANALYTICS.md). |
 
-## External measurements and outcomes
+</details>
 
-No live ATS checker integration or private upload was performed. [Manual adapters](docs/EXTERNAL_CHECKERS.md) bind receipts to exact resume and unchanged JD hashes. Comparisons require the same provider, score label and JD; keyword count comparisons also require an identical denominator. Errors/quotas retain null scores. Receipt authenticity is user attested.
+## Development and support
 
-The career dashboard records actual user-entered outcomes and displays known/unknown denominators, cohort summaries and Wilson intervals. These are observational, with confounding variables and no estimated causal effect. [Career dashboard](docs/CAREER_DASHBOARD.md) · [analytics definitions](docs/OUTCOME_ANALYTICS.md).
+Install Poppler for the PDF tests. In the activated environment, run the following checks.
 
-## Verification and screenshot
+```sh
+python -m pip install -e '.[dev,quality]'
+python -m pytest --cov=resumeforge
+ruff check .
+```
 
-CI runs real synthetic entry points, including the installed CLI, Chromium file upload/optimization/profile/outcome controls and Docker job persistence across restart. It reports measured coverage and eleven synthetic cases across seven industries. These are functional regression benchmarks, not recruiting effectiveness or model accuracy benchmarks. [Ten-stage status and remaining work](docs/PRIORITY_DEVELOPMENT.md) · [benchmark definitions](docs/BENCHMARKS.md).
+[Verify](.github/workflows/tests.yml) also exercises the installed CLI, Chromium dashboard and Docker restart behavior. The [synthetic benchmarks](docs/BENCHMARKS.md) cover eleven cases across seven industries. See the [acceptance record](docs/PRIORITY_DEVELOPMENT.md), [quality audit](.github/workflows/quality.yml) and [roadmap](ROADMAP.md).
 
-![Actual dashboard using synthetic inputs](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/releases/download/v0.3.0/dashboard.png)
+**Use synthetic examples in [issues](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues) and [contributions](CONTRIBUTING.md).** Keep real resumes, job descriptions, receipts and keys private. Follow the [security policy](SECURITY.md) for sensitive reports.
 
-Release assets contain the exact tested commit, test counts, line/branch coverage, benchmark outputs, security findings and dependency inventory. No illustrative metric is presented as a live provider result.
-
-## Docker and privacy
-
-~~~sh
-docker compose up --build
-~~~
-
-Compose binds port 8000 to loopback, uses a nonroot user, read-only root, temporary /tmp, one CPU, a 512 MB container limit and a persistent named data volume. Job/career files are plaintext. Keep the private directory and volume access controlled. Delete individual inactive jobs and career records through the dashboard as needed. Logical deletion is not secure erasure, and backups may retain copies. [Detailed storage and controls](docs/DASHBOARD.md).
-
-Resume/JD content is untrusted data, never executable instructions. Cloud and external checker transmission require separate deliberate action. Never commit resumes, receipts, keys or confidential job descriptions. See [security](SECURITY.md), [contributing](CONTRIBUTING.md), [roadmap](ROADMAP.md), [dependency licenses](DEPENDENCIES.md) and [third-party notices](THIRD_PARTY_NOTICES.md). ResumeForge source is [MIT licensed](LICENSE).
+[MIT license](LICENSE) · [Dependency licenses](DEPENDENCIES.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)

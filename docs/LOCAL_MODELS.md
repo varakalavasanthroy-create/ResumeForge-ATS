@@ -10,6 +10,20 @@ Semantic input consists of nonempty lines, with a combined maximum of 128 unique
 
 To select relevant verified evidence using an installed local chat model, run `python -m resumeforge.intelligence select --resume examples/resume.txt --jd examples/optimization-jd.txt --evidence examples/evidence.json --model YOUR_INSTALLED_CHAT_MODEL`. Structured output must contain only evidence_ids. Unsupported, unknown or duplicate IDs are rejected. Returned text is reconstructed from the original and verbatim scoped ledger claims. Source citation validation runs before the request. USER_CONFIRMED stays self-attested. Selection is a suggestion and is not automatically applied to a document or optimization checkpoint. Generation is capped at 512 tokens with temperature zero and seed 42. Server/model versions can affect reproducibility.
 
-Routine unit tests exercise injected transports and a fake local loader without downloads. Later opt-in CI validated real CPU Sentence Transformers and loopback Ollama on synthetic text; see LIVE_MODEL_VALIDATION.md for actual outputs and revisions. A separate request-consented OpenAI adapter is mocked only (CLOUD_MODELS.md). General semantic quality benchmarks and embedding objectives inside optimization remain pending. The local dashboard now provides live job controls, independently of model inference.
+Routine unit tests exercise injected transports and a fake local loader without downloads. Later opt-in CI validated real CPU Sentence Transformers and loopback Ollama on synthetic text; see LIVE_MODEL_VALIDATION.md for actual outputs and revisions. A separate request-consented OpenAI adapter is mocked only (CLOUD_MODELS.md). General semantic quality benchmarks remain pending. The local dashboard now provides live job controls, independently of model inference.
 
 Primary interface references are [Ollama embeddings](https://docs.ollama.com/api/embed), [Ollama chat](https://docs.ollama.com/api/chat) and [SentenceTransformer loading options](https://sbert.net/docs/package_reference/sentence_transformer/model.html).
+
+## Checkpointed semantic scoring
+
+Install the semantic extra and supply a trusted, self-contained CPU Sentence Transformers directory outside the output directory. Use the same model and options for resume-run, verify and rollback.
+
+```sh
+resumeforge optimize --resume examples/resume.txt --jd examples/optimization-jd.txt \
+  --evidence examples/evidence.json --output private/semantic --policy multiobjective \
+  --semantic-model /path/to/local-model --semantic-weight 0.2
+```
+
+Each job line takes the highest cosine similarity over original resume lines and selected, validated claims. Mean similarity maps from [−1, 1] to [0, 100]. At weight 0.2 the internal index combines 20% similarity and 80% of the configured multi-objective utility. A candidate must still add supported requirement coverage for its parent, preserve selected coverage and meet the minimum gain.
+
+One private SQLite checkpoint caches up to 128 normalized vectors of at most 4096 components each. It pins model files, inputs, vectors, weight and method. Restart recomputes a probe, rechecks file and vector hashes and reconstructs recorded comparisons. Mismatches require a new run. No download, network provider, fallback or truncation is enabled. File hashing and CPU inference count toward elapsed time at search boundaries. A probe cannot establish general model quality. The optional synthetic model workflow also exercises this path when explicitly authorized.

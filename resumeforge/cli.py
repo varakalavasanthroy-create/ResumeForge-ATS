@@ -37,6 +37,8 @@ def main(argv=None):
         cmd.add_argument("--output", "--out", type=Path)
         if action in ("optimize", "resume-run", "verify", "rollback"):
             cmd.add_argument("--config", type=Path)
+            cmd.add_argument("--semantic-model", type=Path)
+            cmd.add_argument("--semantic-weight", type=float)
             cmd.add_argument("--require-sources", action="store_true")
             cmd.add_argument(
                 "--preserve-layout",
@@ -154,7 +156,19 @@ def main(argv=None):
             raise ValueError("Checkpoint missing")
         if a.action == "optimize" and any(p.exists() for p in destinations):
             raise ValueError("Choose a fresh output directory or use resume-run")
-        if native:
+        if a.semantic_model is not None or a.semantic_weight is not None:
+            from .multiobjective import optimize_multi
+            from .semantic_search import SemanticObjective
+
+            if not a.semantic_model or cfg.policy != "multiobjective" or native or strict:
+                raise ValueError("Semantic scoring requires --semantic-model, "
+                                 "--policy multiobjective and text output")
+            result = optimize_multi(
+                original, jd, facts, cfg, db, hashes, resume=a.action == "resume-run",
+                semantic=SemanticObjective(a.semantic_model, a.semantic_weight),
+            )
+            payload = result["text"].encode()
+        elif native:
             from .native_search import search
 
             result, payload = search(

@@ -29,7 +29,7 @@ def objectives(text, jd, baseline_words, config):
 
 
 def dominates(a, b):
-    keys = ("coverage", "readability", "brevity")
+    keys = tuple(a)
     return all(a[k] >= b[k] for k in keys) and any(a[k] > b[k] for k in keys)
 
 
@@ -50,7 +50,7 @@ def rank(entry):
 
 
 def optimize_multi(original, jd, facts, config, db, input_hashes=None, strict=False,
-                   control=None, resume=False):
+                   control=None, resume=False, semantic=None):
     if not original.strip() or not jd.strip():
         raise ValueError("Empty input")
     if len(original) > 200_000 or len(jd) > 100_000 or len(facts) > 500:
@@ -70,20 +70,38 @@ def optimize_multi(original, jd, facts, config, db, input_hashes=None, strict=Fa
         if not verify(text, original, ids, facts):
             raise ValueError("Candidate failed factual reconstruction")
         values, utility = objectives(text, jd, words, config)
+        if semantic is not None:
+            values["semantic"] = semantic.score(ids)
+            if utility is not None:
+                utility = round((1 - semantic.weight) * utility
+                                + semantic.weight * values["semantic"], 6)
         return {"ids": ids, "sha256": hashlib.sha256(text.encode()).hexdigest(),
                 "objectives": values, "optimization_index": utility}
 
-    baseline = entry([])
     conn = sqlite3.connect(db, timeout=2)
     try:
         conn.execute("CREATE TABLE IF NOT EXISTS snapshot (id INTEGER PRIMARY KEY CHECK(id=1), state TEXT)")
         conn.commit()
         conn.execute("BEGIN IMMEDIATE")
+        if semantic is not None:
+            semantic.prepare(conn, original, jd, registry)
+            identity = hashlib.sha256(json.dumps([identity, semantic.identity],
+                                                  sort_keys=True).encode()).hexdigest()
+        baseline = entry([])
         row = conn.execute("SELECT state FROM snapshot WHERE id=1").fetchone()
         if row:
             state = json.loads(row[0])
             if state.get("identity") != identity or state.get("schema") != SCHEMA:
                 raise ValueError("Checkpoint belongs to different inputs, policy or schema")
+            if (state["ids"] != state["selected"]["ids"]
+                    or state["ids"] != state["versions"][-1]
+                    or state.get("semantic") != getattr(semantic, "identity", None)):
+                raise ValueError("Checkpoint selection or semantic identity changed")
+            if semantic is not None:
+                for item in state["history"]:
+                    candidate = entry(item["ids"])
+                    if any(candidate[k] != item[k] for k in candidate):
+                        raise ValueError("Checkpoint semantic comparison changed")
             for record in state["pareto"] + [state["selected"]]:
                 if entry(record["ids"]) != record:
                     raise ValueError("Checkpoint candidate verification failed")
@@ -95,6 +113,8 @@ def optimize_multi(original, jd, facts, config, db, input_hashes=None, strict=Fa
                      "ids": [], "round": 0, "stagnant": 0, "history": [], "versions": [[]],
                      "seen": [baseline["sha256"]], "evaluations": 1,
                      "baseline": metrics(original, jd), "stop": None, "elapsed": 0}
+            if semantic is not None:
+                state["semantic"] = semantic.identity
         if resume and state["stop"] in {"Paused", "Cancelled"}:
             state["stop"] = None
         prior_elapsed = state["elapsed"]

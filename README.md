@@ -5,9 +5,10 @@
 <p align="center">
   <a href="#quick-start"><strong>Quick start</strong></a> ·
   <a href="#run-the-example">CLI</a> ·
-  <a href="docs/DASHBOARD.md">Dashboard</a> ·
-  <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/releases/tag/v0.3.0">v0.3.0</a> ·
-  <a href="LICENSE">MIT</a>
+  <a href="docs/DASHBOARD.md">Dashboard</a><br>
+  <a href="#architecture">Architecture</a> ·
+  <a href="#how-selection-works">Selection</a> ·
+  <a href="#development-roadmap">Roadmap</a>
 </p>
 
 **ResumeForge ATS** helps you tailor a resume to a job description using facts you can back up. Run it locally, see which requirements match, and review the exact text the optimizer adds. The core workflow needs no API key or paid service.
@@ -68,14 +69,14 @@ resumeforge optimize \
   --output private/demo
 ```
 
-| Output in `private/demo/` | What to inspect |
-| --- | --- |
-| `best.txt` | Original resume plus the selected claim, attributed to its project |
-| `report.json` | Matched requirements, candidate history and stopping reason |
-| `checkpoint.sqlite` | Committed rounds and saved versions for recovery |
+Open `private/demo/` to inspect the result.
+
+- `best.txt` contains the original resume and the selected claim with its project name.
+- `report.json` lists matches, candidate history and the reason the search stopped.
+- `checkpoint.sqlite` stores committed rounds and saved versions for recovery.
 
 <details>
-<summary><strong>Verify the result, inspect progress or resume a run</strong></summary>
+<summary><strong>Verify the result, inspect progress or export the baseline</strong></summary>
 
 ```sh
 resumeforge verify \
@@ -88,7 +89,7 @@ resumeforge verify \
 resumeforge progress --checkpoint private/demo/checkpoint.sqlite
 ```
 
-Verification should print `Verified against inputs and scoped evidence`. Use the same inputs, policy and output path with `resume-run` to continue an interrupted search. Use `rollback --version 0` with those arguments to export the baseline separately. [Checkpoint rules](docs/MULTIOBJECTIVE.md)
+Verification should print `Verified against inputs and scoped evidence`. To export the baseline separately, replace `verify` with `rollback --version 0` and keep the other arguments. [Checkpoint rules](docs/MULTIOBJECTIVE.md)
 
 To try a separate eligibility review, run the example with its reviewed manifest.
 
@@ -100,6 +101,27 @@ A missing answer stays `unknown`. The sample’s grade requirement fails because
 
 </details>
 
+## Architecture
+
+The [command line](resumeforge/cli.py) calls the same Python optimizer as the [dashboard API](resumeforge/api.py). The dashboard sends each job to a [local worker](resumeforge/jobs.py), so you can watch progress, pause a search or compare versions in the browser.
+
+![The CLI and FastAPI dashboard feed a Python optimizer that checks evidence, builds versions and ranks candidates. It saves SQLite checkpoints and exports the resume and report locally.](docs/images/architecture.svg)
+
+| Component | What happens during a run |
+| --- | --- |
+| [Evidence checks](resumeforge/provenance.py) | The verifier checks the source hash, scope and exact quoted line for each document-supported claim. |
+| [Candidate search](resumeforge/optimizer.py) | The optimizer rebuilds each candidate from the original resume and exact claims, then compares it with the same job description. |
+| [Multi-objective ranking](resumeforge/multiobjective.py) | The search tracks a Pareto frontier across coverage, readability and brevity. A new version must improve the weighted score without losing coverage. |
+| [Progress and recovery](docs/LIVE_JOBS.md) | SQLite stores rounds and versions. The dashboard reads committed progress and checks exported files before download. |
+
+### How to resume an interrupted search
+
+A dashboard restart leaves an interrupted search paused until you choose **Resume**. On the CLI, replace `optimize` with `resume-run` in the example above and keep the same arguments.
+
+![Matching inputs and settings let you resume from the verified checkpoint. Changed inputs or settings require a new run in a fresh directory.](docs/images/resume-flow.svg)
+
+Adding a documented SQL project to `evidence.json` changes the inputs. Run `optimize` with a new output directory to keep the original two-match result available for comparison. [Recovery tests](tests/test_multiobjective.py) · [Dashboard restart tests](tests/test_jobs.py)
+
 ## How selection works
 
 ![The sample has two gaps. Project evidence supports FEA, so the optimizer adds that statement and leaves SQL unmatched.](docs/images/evidence-flow.svg)
@@ -109,26 +131,7 @@ A missing answer stays `unknown`. The sample’s grade requirement fails because
 3. **Compare versions.** The CLI defaults to requirement coverage. The dashboard starts with a weighted index of 80% coverage, 10% line readability and 10% brevity. [See the formulas and search limits](docs/MULTIOBJECTIVE.md).
 4. **Keep the best result.** Pause, resume or cancel a job, compare the exact diff, then download the selected text and report. You can export an earlier version separately.
 
-<details>
-<summary><strong>Architecture and search defaults</strong></summary>
-
-```mermaid
-flowchart TD
-    A[Local documents] --> B[Bounded text extraction]
-    B --> C[Requirement matching]
-    J[Unchanged job description] --> C
-    D[Scoped evidence] --> E[Citation and contradiction checks]
-    C --> F[Candidate search]
-    E --> F
-    F --> G[Verify and rank candidates]
-    G --> H[(SQLite checkpoints)]
-    H -->|Next round| F
-    H --> I[CLI and local dashboard]
-```
-
-The search starts with seed 42, up to 50 rounds, five variants per round, patience of five rounds and zero paid calls. The multi-objective policy tracks the Pareto frontier and keeps coverage from regressing. [Search configuration](docs/MULTIOBJECTIVE.md) · [Job lifecycle](docs/LIVE_JOBS.md)
-
-</details>
+By default, the search uses seed 42 and tries up to five variants per round for at most 50 rounds. It makes no paid calls. It stops after five rounds without meaningful improvement or when it reaches another [search limit](docs/MULTIOBJECTIVE.md).
 
 <details>
 <summary><strong>Document formats, optional models and external scores</strong></summary>
@@ -144,6 +147,17 @@ The search starts with seed 42, up to 50 rounds, five variants per round, patien
 
 </details>
 
+## Development roadmap
+
+The [full roadmap](ROADMAP.md) puts source verification and PDF fidelity first. The linked issues track what remains to be built and tested.
+
+| Priority | Next milestone |
+| --- | --- |
+| **P0 · Evidence and PDFs** | [Link claims to complete source files](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/19) with reviewed scope and file hashes. [Expand native PDF editing](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/20) only where independent checks can verify text and layout on every page. |
+| **P1 · Search and scoring** | [Record which embedding model and vectors were used](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/21) to reproduce scores after a restart. [Test live integrations](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/23) only with provider permission, explicit consent and spending limits. |
+| **P2 · Editor and releases** | [Add guided evidence entry and visual PDF comparisons](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/22). [Confirm PyPI ownership](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/24) and publishing authorization before distributing packages there. |
+| **P3 · Outcome research** | [Compare voluntary application records](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/25) across defined groups. Report missing outcomes and uncertainty without claiming the optimizer caused a hiring decision. |
+
 ## Development and support
 
 Install Poppler for the PDF tests. In the activated environment, run the following checks.
@@ -154,7 +168,7 @@ python -m pytest --cov=resumeforge
 ruff check .
 ```
 
-[Verify](.github/workflows/tests.yml) also exercises the installed CLI, Chromium dashboard and Docker restart behavior. The [synthetic benchmarks](docs/BENCHMARKS.md) cover eleven cases across seven industries. See the [acceptance record](docs/PRIORITY_DEVELOPMENT.md), [quality audit](.github/workflows/quality.yml) and [roadmap](ROADMAP.md).
+[Verify](.github/workflows/tests.yml) also exercises the installed CLI, Chromium dashboard and Docker restart behavior. The [synthetic benchmarks](docs/BENCHMARKS.md) cover eleven cases across seven industries. See the [acceptance record](docs/PRIORITY_DEVELOPMENT.md) and [quality audit](.github/workflows/quality.yml).
 
 **Use synthetic examples in [issues](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues) and [contributions](CONTRIBUTING.md).** Keep real resumes, job descriptions, receipts and keys private. Follow the [security policy](SECURITY.md) for sensitive reports.
 

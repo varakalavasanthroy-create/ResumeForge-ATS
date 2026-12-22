@@ -152,8 +152,6 @@ def test_page_budget_and_unsupported_other_page(tmp_path):
 def test_independent_verification_failure_leaves_no_output(tmp_path, monkeypatch, fault):
     from pathlib import Path
 
-    from PIL import Image
-
     import resumeforge.pdf_native as module
 
     source, dest = tmp_path / "a.pdf", tmp_path / "b.pdf"
@@ -163,11 +161,11 @@ def test_independent_verification_failure_leaves_no_output(tmp_path, monkeypatch
     def altered(args, **kwargs):
         result = actual(args, **kwargs)
         if fault == "pixels" and args[0] == "pdftoppm" and args[-1].endswith("after"):
-            path = Path(args[-1] + ".png")
-            with Image.open(path) as image:
-                image = image.convert("RGB")
-                image.putpixel((0, 0), (0, 0, 0))
-                image.save(path)
+            path = Path(args[-1] + ".ppm")
+            with path.open("r+b") as image:
+                for _ in range(3):
+                    image.readline()
+                image.write(bytes(3))
         if fault == "extraction" and args[0] == "pdftotext" and args[-1].endswith("after.txt"):
             Path(args[-1]).write_text("Unapproved extraction")
         return result
@@ -204,7 +202,7 @@ def test_unsupported_pdf_features_never_create_a_revised_file(tmp_path, fault):
     elif fault == "embedded_font":
         fonts[NameObject("/FontDescriptor")] = DictionaryObject()
     elif fault == "encoding":
-        fonts[NameObject("/Encoding")] = NameObject("/WinAnsiEncoding")
+        fonts[NameObject("/Encoding")] = NameObject("/CustomEncoding")
     elif fault == "subset":
         fonts[NameObject("/BaseFont")] = NameObject("/ABCDEF+Courier")
     elif fault == "page_budget":
@@ -271,3 +269,38 @@ def test_glyph_budget_and_oversized_source_fail_before_output(tmp_path):
     with pytest.raises(ValueError, match="input budget"):
         native_edit(source, dest, "Used CFD.", fact())
     assert not dest.exists()
+
+
+@pytest.mark.parametrize("encoding", ["WinAnsiEncoding", "MacRomanEncoding"])
+@pytest.mark.parametrize("operator", ["Tj", "TJ"])
+def test_named_encodings_and_absolute_td(tmp_path, encoding, operator):
+    source, dest = tmp_path / "a.pdf", tmp_path / "b.pdf"
+    fixture(source, operator=operator)
+    writer = PdfWriter(clone_from=source)
+    page = writer.pages[0]
+    font = page["/Resources"]["/Font"]["/F1"]
+    font[NameObject("/Encoding")] = NameObject("/" + encoding)
+    stream = DecodedStreamObject()
+    stream.set_data(page.get_contents().get_data().replace(b"1 0 0 1 ", b"").replace(b" Tm", b" Td"))
+    page.replace_contents(stream)
+    writer.write(source)
+    report = native_edit(source, dest, "Used CFD.", fact())
+    assert report["verified_render_pages"] == 1
+    assert "Used FEA." in PdfReader(dest).pages[0].extract_text()
+
+
+def test_raster_comparison_is_bounded(tmp_path):
+    from resumeforge.raster import compare_pages
+
+    original, other = tmp_path / "a.ppm", tmp_path / "b.ppm"
+    raw = b"P6\n3 2\n255\n" + bytes(18)
+    original.write_bytes(raw)
+    for bad in (raw, raw[:-1], raw+b" ", b"P5\n", b"P6\n20000 2\n255\n",
+                b"P6\n3 1\n255\n" + bytes(9)):
+        other.write_bytes(bad)
+        with pytest.raises(ValueError):
+            compare_pages(original, other, (0, 0, 1, 1))
+    other.write_bytes(raw[:-1]+b"X")
+    with pytest.raises(ValueError, match="Pixels"):
+        compare_pages(original, other, (0, 0, 0, 0))
+    compare_pages(original, other, (1, 0.5, 1, 0.5))

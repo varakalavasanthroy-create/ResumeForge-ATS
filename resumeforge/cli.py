@@ -39,7 +39,9 @@ def main(argv=None):
             cmd.add_argument("--config", type=Path)
             cmd.add_argument("--require-sources", action="store_true")
             cmd.add_argument(
-                "--preserve-layout", choices=("strict", "text"), default="strict"
+                "--preserve-layout",
+                choices=("strict", "text", "native"),
+                default="strict",
             )
             for field, flag in zip(
                 fields(Config),
@@ -81,10 +83,12 @@ def main(argv=None):
             return
         if a.action == "analytics":
             from .analytics import read_analytics
+
             print(json.dumps(read_analytics(a.db), indent=2))
             return
         if a.action == "benchmark":
             from .benchmark import run_benchmark
+
             result = run_benchmark(a.cases)
             if a.output:
                 a.output.parent.mkdir(parents=True, exist_ok=True)
@@ -96,6 +100,7 @@ def main(argv=None):
             return
         if a.action == "progress":
             from .progress import read_progress
+
             print(json.dumps(read_progress(a.checkpoint), indent=2))
             return
         original, jd = extract(a.resume), extract(a.jd)
@@ -132,7 +137,8 @@ def main(argv=None):
             hashes["sources"] = sources.SCHEME
         a.output.mkdir(parents=True, exist_ok=True)
         strict = a.resume.suffix.lower() != ".txt" and a.preserve_layout == "strict"
-        suffix = a.resume.suffix.lower() if strict else ".txt"
+        native = a.preserve_layout == "native"
+        suffix = ".pdf" if native else (a.resume.suffix.lower() if strict else ".txt")
         best = a.output / ("best" + suffix)
         db = a.output / "checkpoint.sqlite"
         report = a.output / "report.json"
@@ -148,14 +154,38 @@ def main(argv=None):
             raise ValueError("Checkpoint missing")
         if a.action == "optimize" and any(p.exists() for p in destinations):
             raise ValueError("Choose a fresh output directory or use resume-run")
-        result = optimize(original, jd, facts, cfg, db, hashes, strict,
-                          resume=a.action == "resume-run")
-        payload = a.resume.read_bytes() if strict else result["text"].encode()
+        if native:
+            from .native_search import search
+
+            result, payload = search(
+                a.resume,
+                original,
+                jd,
+                facts,
+                cfg,
+                db,
+                hashes,
+                a.action,
+                getattr(a, "version", None),
+            )
+        else:
+            result = optimize(
+                original,
+                jd,
+                facts,
+                cfg,
+                db,
+                hashes,
+                strict,
+                resume=a.action == "resume-run",
+            )
+            payload = a.resume.read_bytes() if strict else result["text"].encode()
         if digest(a.resume) != hashes["resume"] or digest(a.jd) != hashes["jd"]:
             raise ValueError("Input changed")
         if a.action == "verify":
-            if best.read_bytes() != payload or not verify(
-                result["text"], original, result["ids"], facts
+            if best.read_bytes() != payload or (
+                not native
+                and not verify(result["text"], original, result["ids"], facts)
             ):
                 raise ValueError("Artifact verification failed")
             print("Verified against inputs and scoped evidence")
@@ -164,11 +194,15 @@ def main(argv=None):
             if not 0 <= a.version < len(result["versions"]):
                 raise ValueError("Unknown version")
             payload = (
-                a.resume.read_bytes()
-                if strict
-                else render(
-                    original, result["versions"][a.version], validate(facts)
-                ).encode()
+                payload
+                if native
+                else (
+                    a.resume.read_bytes()
+                    if strict
+                    else render(
+                        original, result["versions"][a.version], validate(facts)
+                    ).encode()
+                )
             )
             with destinations[-1].open("xb") as f:
                 f.write(payload)

@@ -1,6 +1,8 @@
 """Exact source-span support. Sources are supplied by the user and are not authenticated."""
 import hashlib
 
+from .sources import registered, verify_link
+
 
 def bind_source(scope, claim):
     """Build an explicit source record from synthetic or user-reviewed text."""
@@ -10,6 +12,8 @@ def bind_source(scope, claim):
 
 
 def verify_source(fact):
+    if registered(fact):
+        return verify_link(fact)
     citation = fact.get("citation")
     if not isinstance(citation, dict):
         raise TypeError("Document-supported claims require a citation")
@@ -42,7 +46,7 @@ def verify_source(fact):
 def verify_ledger(registry):
     accepted = {"VERIFIED", "DOCUMENT_SUPPORTED", "USER_CONFIRMED"}
     for fact in registry.values():
-        if fact["status"] in {"VERIFIED", "DOCUMENT_SUPPORTED"}:
+        if registered(fact) or fact["status"] in {"VERIFIED", "DOCUMENT_SUPPORTED"}:
             verify_source(fact)
         contradictions = fact.get("contradicts", [])
         if not isinstance(contradictions, list) or any(

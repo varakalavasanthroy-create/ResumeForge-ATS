@@ -4,6 +4,7 @@ import sys
 from dataclasses import fields
 from pathlib import Path
 
+from . import sources
 from .engine import audit, digest, extract
 from .optimizer import Config, metrics, optimize, render, validate, verify
 
@@ -11,6 +12,7 @@ from .optimizer import Config, metrics, optimize, render, validate, verify
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="resumeforge")
     sub = parser.add_subparsers(dest="action", required=True)
+    sources.add_commands(sub)
     sub.add_parser("serve")
     analytics = sub.add_parser("analytics")
     analytics.add_argument("--db", type=Path, required=True)
@@ -35,6 +37,7 @@ def main(argv=None):
         cmd.add_argument("--output", "--out", type=Path)
         if action in ("optimize", "resume-run", "verify", "rollback"):
             cmd.add_argument("--config", type=Path)
+            cmd.add_argument("--require-sources", action="store_true")
             cmd.add_argument(
                 "--preserve-layout", choices=("strict", "text"), default="strict"
             )
@@ -73,6 +76,9 @@ def main(argv=None):
         )
         return
     try:
+        if a.action in {"source-add", "source-approve"}:
+            sources.command(a)
+            return
         if a.action == "analytics":
             from .analytics import read_analytics
             print(json.dumps(read_analytics(a.db), indent=2))
@@ -120,6 +126,10 @@ def main(argv=None):
         )
         cfg = Config(**config)
         facts = json.loads(a.evidence.read_text()) if a.evidence else []
+        if a.require_sources:
+            if any(not sources.registered(item) for item in facts):
+                raise ValueError("Every claim requires a registered source")
+            hashes["sources"] = sources.SCHEME
         a.output.mkdir(parents=True, exist_ok=True)
         strict = a.resume.suffix.lower() != ".txt" and a.preserve_layout == "strict"
         suffix = a.resume.suffix.lower() if strict else ".txt"

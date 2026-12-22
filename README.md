@@ -53,6 +53,10 @@ Deleting inactive jobs or records from the dashboard does not securely erase cop
 
 ## Run the example
 
+![A beam with a finite element mesh connects to a highlighted line on a resume](docs/images/beam-project.webp)
+
+*AI illustration of the [beam project](examples/evidence.json). The optimizer copies the project’s exact statement into the resume.*
+
 From the activated environment, use a fresh output directory for each new run.
 
 ```sh
@@ -97,6 +101,8 @@ A missing answer stays `unknown`. The sample’s grade requirement fails because
 </details>
 
 ## How selection works
+
+![The sample has two gaps. Project evidence supports FEA, so the optimizer adds that statement and leaves SQL unmatched.](docs/images/evidence-flow.svg)
 
 1. **Review the inputs.** Extract text from a PDF, DOCX or UTF-8 TXT file and compare it with the complete job description. Confirm the reading order and any qualifications in the source.
 2. **Check each claim.** Document-supported records must match the cited source span and scope. The optimizer rejects explicit contradictions and appends selected claims verbatim. User-confirmed claims remain self-attested.

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="344" viewBox="0 0 920 344" role="img" aria-labelledby="title description">
+  <title id="title">How the sample resume changes</title>
+  <desc id="description">The original resume lacks FEA and SQL. Only FEA has project evidence, so the optimizer adds the cited beam project and leaves SQL unmatched.</desc>
+  <rect width="920" height="344" rx="18" fill="#101632"/>
+  <g font-family="Arial, Helvetica, sans-serif" text-anchor="middle">
+    <g>
+      <rect x="24" y="118" width="238" height="108" rx="17" fill="#222956" stroke="#c0c7ff" stroke-width="1.7"/>
+      <text x="143.0" y="166" font-size="25" font-weight="700" fill="#c0c7ff" letter-spacing="-0.65">FEA and SQL</text>
+      <text x="143.0" y="197" font-size="20" font-weight="400" fill="#f3f7fb" letter-spacing="0">Missing from resume</text>
+    </g>
+    <path d="M262 172H322" stroke="#c0c7ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M330 172l-12 -7v14Z" fill="#c0c7ff"/>
+    <path d="M451 59q9-9 18 0l113 104q10 9 0 18L469 285q-9 9-18 0L338 181q-10-9 0-18Z" fill="#222956" stroke="#6cf5d3" stroke-width="2.5"/>
+    <text x="460" y="166" font-size="25" font-weight="700" fill="#ffffff" letter-spacing="-0.5">Project</text>
+    <text x="460" y="197" font-size="25" font-weight="700" fill="#ffffff" letter-spacing="-0.5">evidence?</text>
+    <path d="M533 118V104q0-14 14-14h99" stroke="#6cf5d3" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M655 90l-12 -7v14Z" fill="#6cf5d3"/>
+    <path d="M533 226v14q0 14 14 14h99" stroke="#ffca8c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M655 254l-12 -7v14Z" fill="#ffca8c"/>
+    <text x="589" y="77" font-size="16" font-weight="700" fill="#6cf5d3" letter-spacing="2">YES</text>
+    <text x="589" y="241" font-size="16" font-weight="700" fill="#ffca8c" letter-spacing="2">NO</text>
+    <g>
+      <rect x="657" y="36" width="239" height="108" rx="17" fill="#143b43" stroke="#6cf5d3" stroke-width="1.7"/>
+      <circle cx="776.5" cy="36" r="15" fill="#6cf5d3"/><g transform="translate(776.5 36)"><path d="m-7 0 5 5 9-10" stroke="#143b43" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+      <text x="776.5" y="84" font-size="25" font-weight="700" fill="#6cf5d3" letter-spacing="-0.65">FEA matched</text>
+      <text x="776.5" y="115" font-size="20" font-weight="400" fill="#f3f7fb" letter-spacing="0">Add the cited line</text>
+    </g>
+    <g>
+      <rect x="657" y="200" width="239" height="108" rx="17" fill="#222956" stroke="#ffca8c" stroke-width="1.7"/>
+      <circle cx="776.5" cy="200" r="15" fill="#ffca8c"/><g transform="translate(776.5 200)"><path d="M-6 0h12" stroke="#222956" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+      <text x="776.5" y="248" font-size="25" font-weight="700" fill="#ffca8c" letter-spacing="-0.65">SQL still open</text>
+      <text x="776.5" y="279" font-size="20" font-weight="400" fill="#f3f7fb" letter-spacing="0">Leave text as is</text>
+    </g>
+  </g>
+</svg>

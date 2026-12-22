@@ -14,6 +14,10 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="action", required=True)
     sources.add_commands(sub)
     sub.add_parser("serve")
+    prep = sub.add_parser("prepare", help="Draft evidence-based application materials")
+    for name in ("jd", "evidence", "output"):
+        prep.add_argument("--" + name, type=Path, required=True)
+    prep.add_argument("--require-sources", action="store_true")
     analytics = sub.add_parser("analytics")
     analytics.add_argument("--db", type=Path, required=True)
     benchmark = sub.add_parser("benchmark")
@@ -82,6 +86,17 @@ def main(argv=None):
     try:
         if a.action in {"source-add", "source-approve"}:
             sources.command(a)
+            return
+        if a.action == "prepare":
+            from .preparation import materials
+
+            facts = json.loads(a.evidence.read_text(encoding="utf-8"))
+            if a.require_sources and any(not sources.registered(item) for item in facts):
+                raise ValueError("Every claim requires a registered source")
+            packet = materials(extract(a.jd), facts)
+            a.output.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with a.output.open("x", encoding="utf-8") as file:
+                json.dump(packet, file, indent=2, ensure_ascii=False)
             return
         if a.action == "analytics":
             from .analytics import read_analytics

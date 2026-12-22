@@ -36,7 +36,22 @@ def summarize(records):
         r.outcome == "interview" and r.interviewed is False,
         r.outcome == "offer" and r.offered is False,
     )) for r in records)
-    return {"overall": group(records),
+    profiles = {}
+    for cohort in ("baseline", "optimized", "unknown"):
+        subset = [r for r in records if r.cohort == cohort]
+        profiles[cohort] = {
+            "eligibility_counts": {key: sum(r.eligibility == key for r in subset)
+                                   for key in ("pass", "fail", "unknown")},
+            "distinct_employers": len({r.employer.casefold() for r in subset}),
+            "distinct_roles": len({r.role.casefold() for r in subset}),
+            "distinct_application_months": len({r.applied.strftime("%Y-%m") for r in subset}),
+        }
+    return {"overall": group(records), "cohort_context": profiles,
+            "cohort_definitions": {
+                "baseline": "User identified the original resume as submitted.",
+                "optimized": "User identified an optimized version as submitted.",
+                "unknown": "Submitted version unclassified.",
+            },
             "cohorts": {cohort: group([r for r in records if r.cohort == cohort])
                         for cohort in ("baseline", "optimized", "unknown")},
             "status_flag_conflicts": conflicts,

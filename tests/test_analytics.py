@@ -130,3 +130,13 @@ def test_installed_analytics_cli(tmp_path, capsys):
     result = json.loads(capsys.readouterr().out)
     assert result["overall"]["interview"]["known"] == 1
     assert "Sensitive synthetic employer" not in json.dumps(result)
+
+
+def test_context_is_aggregate_only_and_missing_cohort_is_explicit():
+    report = summarize([app(cohort="baseline", eligibility="fail"), app(cohort="optimized")])
+    context = report["cohort_context"]
+    assert context["baseline"]["eligibility_counts"]["fail"] == 1
+    assert context["optimized"]["eligibility_counts"]["unknown"] == 1
+    assert context["baseline"]["distinct_employers"] == 1
+    assert context["unknown"]["distinct_application_months"] == 0
+    assert "Sensitive" not in json.dumps(context)

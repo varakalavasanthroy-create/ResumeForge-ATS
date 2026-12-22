@@ -30,11 +30,25 @@ ALIASES = [
     ("Abaqus",),
     ("budgeting",),
     ("clinical research",),
-    ("data analysis",),
+    ("data analysis", "análisis de datos", "analyse de données"),
     ("communication",),
-    ("risk management",),
+    ("risk management", "gestión de riesgos", "gestion des risques"),
     ("Excel",),
     ("leadership",),
+    ("machine learning", "apprentissage automatique", "aprendizaje automático"),
+    ("Amazon Web Services", "AWS"),
+    ("Kubernetes", "K8s"),
+    ("Docker",),
+    ("TypeScript",),
+    ("JavaScript",),
+    ("Power BI",),
+    ("Tableau",),
+    ("financial modeling", "financial modelling"),
+    ("patient care", "atención al paciente"),
+    ("supply chain management", "gestión de la cadena de suministro"),
+    ("statistical analysis", "análisis estadístico"),
+    ("root cause analysis", "RCA"),
+    ("Lean Six Sigma",),
 ]
 ACCEPTED = {"VERIFIED", "DOCUMENT_SUPPORTED", "USER_CONFIRMED"}
 
@@ -74,6 +88,19 @@ def requirements(jd):
     return rows
 
 
+def eligibility_review(jd):
+    """Surface common constraints for explicit review without inferring eligibility."""
+    markers = {
+        "experience": r"\b\d+\+?\s*(?:years?|yrs?)\b",
+        "education": r"\b(?:bachelor|master|phd|degree|gpa|diploma)\b",
+        "authorization": r"\b(?:work authori[sz]ation|visa|sponsorship|clearance)\b",
+        "credential": r"\b(?:licen[cs]e|certification|certified)\b",
+    }
+    return [{"category": category, "quote": line.strip(), "status": "unknown"}
+            for line in re.split(r"[;\n]", jd) for category, pattern in markers.items()
+            if re.search(pattern, line, re.IGNORECASE)]
+
+
 def metrics(text, jd):
     rows = requirements(jd)
     details = [
@@ -91,6 +118,7 @@ def metrics(text, jd):
         if rows
         else None,
         "requirements": details,
+        "eligibility_review": eligibility_review(jd),
         "unclassified_lines": [
             line
             for line in jd.splitlines()
@@ -238,6 +266,16 @@ def optimize(original, jd, facts, config, db, input_hashes=None, strict=False,
                 "elapsed": 0,
             }
 
+        if row:
+            baseline = metrics(original, jd)
+            if (state["baseline"]["requirements"] != baseline["requirements"]
+                    or state["ids"] != state["versions"][-1]):
+                raise ValueError("Checkpoint requirements changed. Start a new run")
+            for item in state["history"]:
+                if item["improvement"] and item["evidence"] not in registry:
+                    raise ValueError("Missing checkpoint evidence")
+            for ids in state["versions"]:
+                render(original, ids, registry)
         if resume and state["stop"] in {"Paused", "Cancelled"}:
             state["stop"] = None
 

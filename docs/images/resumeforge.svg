@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="280" viewBox="0 0 1080 280" role="img" aria-labelledby="title desc">
+  <title id="title">ResumeForge ATS</title>
+  <desc id="desc">A project record adds FEA to a resume. Python and FEA are matched. SQL remains open.</desc>
+  <defs>
+    <linearGradient id="navy" x2="1" y2=".55">
+      <stop stop-color="#0b1027"/><stop offset=".52" stop-color="#18204a"/><stop offset="1" stop-color="#332c79"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#6f68ff" stop-opacity=".84"/><stop offset="1" stop-color="#645bff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="paper" x2=".3" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="#e0e6ff"/>
+    </linearGradient>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.2" fill="#aab5ff" opacity=".35"/>
+    </pattern>
+    <g id="match">
+      <circle r="11" fill="#5df1ce"/><path d="m-5 0 3.5 4 7-8" fill="none" stroke="#0c3853" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+  </defs>
+  <rect width="1080" height="280" rx="18" fill="url(#navy)"/>
+  <ellipse cx="809" cy="143" rx="270" ry="240" fill="url(#glow)"/>
+  <path fill="url(#dots)" d="M567 0h500v280H567z"/>
+  <g fill="none" stroke="#b2bdff" opacity=".25">
+    <circle cx="823" cy="143" r="208"/><circle cx="823" cy="143" r="179" stroke-dasharray="5 8"/>
+    <path d="M475 260h89l47-47h118M517 240h30l48-48h87M882 78h105l34-34h59"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <g transform="translate(56 49)">
+      <rect width="32" height="32" rx="8" fill="#61ebd1"/>
+      <path d="M9 23V9h15m-15 7h10" stroke="#152349" stroke-width="4" fill="none"/>
+      <text x="48" y="22" font-size="16" letter-spacing="3" font-weight="bold" fill="#9ef7e7">LOCAL RESUME WORKBENCH</text>
+    </g>
+    <text x="51" y="160" font-size="68" font-weight="bold" letter-spacing="-3" fill="white">ResumeForge<tspan fill="#65efd5"> ATS</tspan></text>
+    <text x="56" y="214" font-size="26" fill="#d9dfff">Trace each match to its source.</text>
+    <g transform="translate(697 36) rotate(-9 89 104)">
+      <rect x="-11" y="8" width="187" height="220" rx="13" fill="#8e95ea" opacity=".46"/>
+      <rect width="184" height="218" rx="13" fill="url(#paper)"/>
+      <circle cx="41" cy="43" r="22" fill="#c8cffd"/>
+      <circle cx="41" cy="37" r="7.5" fill="#5959b7"/>
+      <path d="M28 56q2-12 13-12t13 12q-13 8-26 0" fill="#5959b7"/>
+      <g stroke-linecap="round" fill="none">
+        <path d="M78 37h72" stroke="#343a7a" stroke-width="9"/>
+        <path d="M78 53h43M24 89h129M24 105h94M24 171h96M24 187h120" stroke="#b4bfec" stroke-width="6"/>
+        <path d="M25 140h93" stroke="#93f3e0" stroke-width="26"/>
+        <path d="M25 140h68" stroke="#24736c" stroke-width="6"/>
+      </g>
+    </g>
+    <g transform="translate(842 86)">
+      <rect y="7" width="182" height="154" rx="16" fill="#0e113b" opacity=".32"/>
+      <rect width="182" height="154" rx="16" fill="#111737" stroke="#959cff" stroke-width="1.5"/>
+      <g font-weight="bold" font-size="21" fill="white">
+        <use href="#match" x="33" y="35"/><text x="59" y="42">Python</text>
+        <use href="#match" x="33" y="77"/><text x="59" y="84" fill="#6cf6dc">FEA</text>
+        <circle cx="33" cy="119" r="9.5" fill="none" stroke="#a5afd3" stroke-width="2.5"/>
+        <text x="59" y="126" fill="#adb7da">SQL</text>
+      </g>
+    </g>
+    <path d="M800 166h15q7 0 7-7v-1q0-7 7-7h13" fill="none" stroke="#56efd4" stroke-width="3"/>
+    <g fill="#72f8dd">
+      <path d="m653 60 4 13 13 4-13 4-4 13-4-13-13-4 13-4zM954 31l3 10 10 3-10 3-3 10-3-10-10-3 10-3z"/>
+      <circle cx="611" cy="213" r="4"/><circle cx="1005" cy="60" r="3"/>
+    </g>
+  </g>
+</svg>

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Link reviewed claims to private source files and verify scope, line and file hashes on recovery.
+- Search equal-width PDF substitutions, verify every page and export previous versions.
+- Add opt-in semantic weighting with a model fingerprint and replayable local vectors.
+- Guide profile edits and compare native PDFs or edit cited DOCX and LaTeX lines.
+- Add evidence-based application drafts, more language and attribution checks, and cohort context.
+- Expand to 22 synthetic benchmarks, add desktop CI and limit Docker build inputs.
+- Upgrade pypdf and compare raw Poppler RGB data directly.
+
 ## 0.3.0
 
 - Add source qualification-context regressions and scoped evidence profile controls.

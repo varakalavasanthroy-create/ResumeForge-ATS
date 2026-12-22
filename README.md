@@ -109,9 +109,9 @@ The [command line](resumeforge/cli.py) calls the same Python optimizer as the [d
 
 | Component | What happens during a run |
 | --- | --- |
-| [Evidence checks](resumeforge/provenance.py) | The verifier checks the source hash, scope and exact quoted line for each document-supported claim. |
+| [Evidence checks](resumeforge/provenance.py) | The verifier checks source hashes, scope and exact lines. [Register complete files](docs/SOURCES.md) for stricter checks. |
 | [Candidate search](resumeforge/optimizer.py) | The optimizer rebuilds each candidate from the original resume and exact claims, then compares it with the same job description. |
-| [Multi-objective ranking](resumeforge/multiobjective.py) | The search tracks a Pareto frontier across coverage, readability and brevity. A new version must improve the weighted score without losing coverage. |
+| [Multi-objective ranking](resumeforge/multiobjective.py) | The search tracks a Pareto frontier across coverage, readability, brevity and optional [semantic similarity](docs/LOCAL_MODELS.md). A new version must improve the weighted score without losing coverage. |
 | [Progress and recovery](docs/LIVE_JOBS.md) | SQLite stores rounds and versions. The dashboard reads committed progress and checks exported files before download. |
 
 ### How to resume an interrupted search
@@ -139,7 +139,9 @@ By default, the search uses seed 42 and tries up to five variants per round for 
 | Area | Scope |
 | --- | --- |
 | [File extraction](docs/INGESTION.md) | The dashboard accepts up to 5 MB per file and exports TXT. Image-only documents require separate OCR. |
-| [Native PDF editing](docs/SOURCE_AND_PDF.md) | Strict CLI optimization preserves original PDF/DOCX bytes. Use `--preserve-layout text` for TXT. A separate editor supports equal-width edits in restricted one-to-five-page Courier PDFs. It checks every page using Poppler’s `pdftotext` and `pdftoppm`. Editable DOCX and LaTeX rewriting remain open. |
+| [Native PDF editing](docs/SOURCE_AND_PDF.md) | Strict mode retains PDF/DOCX bytes. Use `--preserve-layout native` for supported Courier edits with Poppler verification and rollback, or `--preserve-layout text` for TXT. |
+| [Guided editing](docs/EDITING.md) | Add self-attested claims, compare PDF pages side by side or replace one cited line in a supplied DOCX or LaTeX document. |
+| [Application preparation](docs/PREPARATION.md) | Generate a draft letter, interview questions and a study plan from scoped records. |
 | [Local models](docs/LOCAL_MODELS.md) | Optional Sentence Transformers and loopback Ollama offer suggestions using models you install. See [synthetic model checks](docs/LIVE_MODEL_VALIDATION.md). |
 | [Cloud models](docs/CLOUD_MODELS.md) | The OpenAI adapter defaults to zero calls, requires consent for the exact request and has mock-only test coverage. |
 | [External checkers](docs/EXTERNAL_CHECKERS.md) | Import receipts manually. Comparisons require the same provider, score label and unchanged job description. No live checker upload runs here. |
@@ -149,18 +151,18 @@ By default, the search uses seed 42 and tries up to five variants per round for 
 
 ## Development roadmap
 
-The [full roadmap](ROADMAP.md) puts source verification and PDF fidelity first. The linked issues track what remains to be built and tested.
+The [ten-stage record](docs/PRIORITY_DEVELOPMENT.md) and [issue tracker](ROADMAP.md) separate local features from external checks.
 
-| Priority | Next milestone |
-| --- | --- |
-| **P0 · Evidence and PDFs** | [Link claims to complete source files](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/19) with reviewed scope and file hashes. [Expand native PDF editing](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/20) only where independent checks can verify text and layout on every page. |
-| **P1 · Search and scoring** | [Record which embedding model and vectors were used](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/21) to reproduce scores after a restart. [Test live integrations](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/23) only with provider permission, explicit consent and spending limits. |
-| **P2 · Editor and releases** | [Add guided evidence entry and visual PDF comparisons](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/22). [Confirm PyPI ownership](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/24) and publishing authorization before distributing packages there. |
-| **P3 · Outcome research** | [Compare voluntary application records](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/25) across defined groups. Report missing outcomes and uncertainty without claiming the optimizer caused a hiring decision. |
+| Priority | Available locally | Further verification |
+| --- | --- | --- |
+| **P0 · Evidence and PDFs** | [Complete-file citations](docs/SOURCES.md) and [native search](docs/SOURCE_AND_PDF.md) | Broader fonts and complex layouts require independent checks. |
+| **P1 · Search and scoring** | [Replayable local embeddings](docs/LOCAL_MODELS.md) | [Live provider tests](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/23) need authorization and cost limits. |
+| **P2 · Editing and packaging** | [Guided profiles and document comparison](docs/EDITING.md) | [PyPI publication](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/24) needs verified ownership and authorization. |
+| **P3 · Outcome research** | [Cohort summaries and uncertainty](docs/OUTCOME_ANALYTICS.md) | [Real-world validation](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues/25) requires voluntary observations. |
 
 ## Development and support
 
-Install Poppler for the PDF tests. In the activated environment, run the following checks.
+Use Python 3.13 for subprocess coverage and install Poppler for the PDF tests. In the activated environment, run the following checks.
 
 ```sh
 python -m pip install -e '.[dev,quality]'
@@ -168,7 +170,7 @@ python -m pytest --cov=resumeforge
 ruff check .
 ```
 
-[Verify](.github/workflows/tests.yml) also exercises the installed CLI, Chromium dashboard and Docker restart behavior. The [synthetic benchmarks](docs/BENCHMARKS.md) cover eleven cases across seven industries. See the [acceptance record](docs/PRIORITY_DEVELOPMENT.md) and [quality audit](.github/workflows/quality.yml).
+[Verify](.github/workflows/tests.yml) also exercises the installed CLI, Chromium dashboard and Docker restart behavior. The [synthetic benchmarks](docs/BENCHMARKS.md) cover 22 cases across seven industries. See the [acceptance record](docs/PRIORITY_DEVELOPMENT.md) and [quality audit](.github/workflows/quality.yml).
 
 **Use synthetic examples in [issues](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues) and [contributions](CONTRIBUTING.md).** Keep real resumes, job descriptions, receipts and keys private. Follow the [security policy](SECURITY.md) for sensitive reports.
 

@@ -2,7 +2,7 @@
 
 Use synthetic documents and evidence in every public issue, test and screenshot. Never upload a real resume, private job description, receipt, transcript, research report, key or browser session.
 
-Install with python -m pip install -e '.[dev,quality]'. Run python -m pytest --cov=resumeforge and ruff check . before opening a pull request. Run python scripts/quality_audit.py in a complete Git checkout for the advisory, type and source/history checks. These tools may query public package advisory services; they do not transmit resumes.
+Install with python -m pip install -e '.[dev,quality]'. Before opening a pull request, run python -m pytest --cov=resumeforge on Python 3.13 and ruff check . on your checkout. Python 3.11 and 3.12 use python -m pytest without tracing because tracing large third-party PDF tables can exhaust worker startup time. Run python scripts/quality_audit.py in a complete Git checkout for the advisory, type and source/history checks. These tools may query public package advisory services; they do not transmit resumes.
 
 Explain the concrete behavior, factual/document gates and meaningful validation in the pull request. Keep provider mocks explicitly synthetic. A model similarity or user-confirmed claim must never become independent factual verification. Preserve old checkpoint compatibility or document a deliberate schema transition with recovery tests.
 

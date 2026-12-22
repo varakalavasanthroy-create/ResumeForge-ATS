@@ -43,7 +43,7 @@ def main():
             if not ready:
                 raise RuntimeError("Synthetic dashboard server did not start")
             with sync_playwright() as playwright:
-                browser = playwright.chromium.launch()
+                browser = playwright.chromium.launch(executable_path=os.getenv("RF_TEST_CHROMIUM"))
                 page = browser.new_page(viewport={"width": 1380, "height": 1000})
                 errors, requests = [], []
                 page.on("pageerror", lambda error: errors.append(str(error)))
@@ -59,11 +59,13 @@ def main():
                     )
                     page.locator("#j").fill("Python; FEA; SQL")
                     page.locator("summary", has_text="Career evidence").click()
-                    page.locator("#e").fill(json.dumps([{
-                        "id": "beam", "scope": "Academic project",
-                        "claim": "Used finite element analysis.",
-                        "source": "Synthetic browser fixture", "status": "USER_CONFIRMED",
-                    }]))
+                    for field, value in (("id", "beam"), ("scope", "Academic project"),
+                                         ("claim", "Used finite element analysis."),
+                                         ("source", "Synthetic browser fixture")):
+                        page.locator("#fact-" + field).fill(value)
+                    page.locator("#fact-confirm").check()
+                    page.locator("#apply-fact").click()
+                    assert json.loads(page.locator("#e").input_value())[0]["status"] == "USER_CONFIRMED"
                     page.get_by_role("button", name="Save evidence profile", exact=True).click()
                     page.wait_for_function(
                         "document.getElementById('message').textContent.includes('Saved the scoped')"
@@ -100,13 +102,39 @@ def main():
                         "document.getElementById('career-note').textContent.startsWith('1 applications')"
                     )
                     assert "100.00%" in page.locator("#outcomes").inner_text()
+                    from resumeforge.provenance import bind_source
+                    demo = Path(directory) / "demo"
+                    subprocess.run([sys.executable, "scripts/pdf_demo.py", "--output", str(demo)],
+                                   check=True, capture_output=True)
+                    page.locator("#e").fill(json.dumps([{
+                        "id": "demo", "scope": "Academic project", "claim": "Used FEA.",
+                        "source": "Synthetic source", "status": "DOCUMENT_SUPPORTED",
+                        "citation": bind_source("Academic project", "Used FEA."),
+                    }]))
+                    page.locator("#fact-choice").select_option("demo")
+                    assert page.locator("#apply-fact").is_disabled()
+                    page.locator("#document-editor summary").first.click()
+                    page.locator("#edit-file").set_input_files(demo / "synthetic-before.pdf")
+                    page.locator("#edit-old").fill("Used CFD.")
+                    page.locator("#edit-id").select_option("demo")
+                    page.locator("#compare-edit").click()
+                    page.locator("#edit-download").wait_for(state="visible")
+                    assert page.locator("#pages img").count() == 4
+                    assert "Used FEA." in page.locator("#document-diff").inner_text()
+                    with page.expect_download() as edited:
+                        page.locator("#edit-download").click()
+                    assert edited.value.path().read_bytes() == (demo / "synthetic-after.pdf").read_bytes()
+                    page.set_viewport_size({"width": 390, "height": 844})
+                    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    page.set_viewport_size({"width": 1380, "height": 1000})
                     assert errors == []
-                    assert all(url.startswith(base_url) for url in requests)
+                    assert all(url.startswith((base_url, "blob:" + base_url, "data:image/png")) for url in requests)
                     (output / "dashboard-smoke.json").write_text(json.dumps({
                         "synthetic": True, "browser_errors": errors,
                         "all_page_requests_loopback": True, "baseline_coverage": baseline,
                         "selected_coverage": selected, "download_verified": True, "local_file_upload_verified": True,
                         "profile_and_outcome_controls_verified": True,
+                        "protected_citation_and_pdf_comparison_verified": True,
                     }, indent=2))
                 finally:
                     page.screenshot(path=str(output / "dashboard.png"), full_page=True)

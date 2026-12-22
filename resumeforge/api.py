@@ -2,6 +2,8 @@
 import hashlib
 import os
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import threading
 from contextlib import asynccontextmanager
@@ -18,7 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .checkers import ManualAdapter, catalogue
 from .dashboard import HTML
-from .ingestion import MAX_BYTES, extract_bytes
+from .ingestion import MAX_BYTES, extract_bytes, parser_slot
 from .jobs import CapacityError, JobManager
 from .optimizer import Config, metrics, optimize
 from .records import Application, Measurement
@@ -71,7 +73,8 @@ async def local_requests(request: Request, call_next):
             return PlainTextResponse("Foreign origin", status_code=403)
         if request.method == "POST":
             size = request.headers.get("content-length", "")
-            limit = MAX_BYTES if request.url.path == "/extract" else 300000
+            limit = {"/extract": MAX_BYTES, "/documents/edit": 7_000_000}.get(
+                request.url.path, 300000)
             if not size.isdigit() or int(size) > limit:
                 return PlainTextResponse("Request body limit", status_code=413)
             body = bytearray()
@@ -103,6 +106,31 @@ async def extract_document(request: Request, filename: str):
         raise HTTPException(422, "Unsupported document or extraction limit reached") from exc
     except OSError as exc:
         raise HTTPException(503, "Local document parser is unavailable") from exc
+
+
+class DocumentEdit(BaseModel):
+    suffix: Literal[".pdf", ".docx", ".tex"]
+    content: str = Field(min_length=1, max_length=6_666_668)
+    old: str = Field(min_length=1, max_length=4000)
+    fact: dict[str, Any]
+
+
+@app.post("/documents/edit")
+def edit_document(data: DocumentEdit):
+    if not parser_slot.acquire(blocking=False):
+        raise HTTPException(429, "Local document parser is busy")
+    try:
+        proc = subprocess.run([sys.executable, "-m", "resumeforge.editable"],
+                              input=data.model_dump_json().encode(), capture_output=True,
+                              timeout=90, check=False)
+        if proc.returncode or len(proc.stdout) > 24_000_000:
+            raise HTTPException(422, "Edit rejected. Check the scope, exact line, "
+                                "citation, document format and local Poppler installation.")
+        return Response(content=proc.stdout, media_type="application/json")
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise HTTPException(503, "Document editor unavailable or timed out") from exc
+    finally:
+        parser_slot.release()
 
 
 @app.post("/analyze")

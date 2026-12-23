@@ -52,6 +52,19 @@ def main():
         result = matcher.compare(statements, requirements)
         assert result["matches"][0]["statement"] == statements[0]
         report["sentence_transformers"] = result
+        from resumeforge.multiobjective import optimize_multi
+        from resumeforge.optimizer import Config
+        from resumeforge.semantic_search import SemanticObjective
+
+        with tempfile.TemporaryDirectory() as run:
+            ledger = [{"id": "project", "scope": "Synthetic project", "claim": statements[0],
+                       "source": "Synthetic review", "status": "USER_CONFIRMED"}]
+            args = ("Synthetic profile", requirements[0], ledger,
+                    Config(policy="multiobjective"), Path(run) / "checkpoint.sqlite")
+            first = optimize_multi(*args, semantic=SemanticObjective(path, 0.2))
+            repeated = optimize_multi(*args, semantic=SemanticObjective(path, 0.2))
+            assert first == repeated and first["ids"] == ["project"]
+            report["semantic_search"] = first["semantic"]
         weights = Path(path, "model.safetensors")
         report["models"]["sentence_transformers"] = {
             "id": model_id, "revision": revision,

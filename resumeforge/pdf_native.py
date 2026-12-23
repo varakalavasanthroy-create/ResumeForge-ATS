@@ -13,6 +13,7 @@ from pypdf.generic import ContentStream, DictionaryObject, TextStringObject
 
 from .optimizer import validate
 from .provenance import verify_source
+from .raster import compare_pages
 
 
 class TextRun(TypedDict):
@@ -51,7 +52,9 @@ def runs(page):
             "/Courier", "/Courier-Bold", "/Courier-Oblique", "/Courier-BoldOblique"
         } or font.get("/Subtype") != "/Type1":
             raise ValueError("Only standard Courier-family fonts are supported")
-        if font.get("/Encoding", "/StandardEncoding") != "/StandardEncoding":
+        if font.get("/Encoding", "/StandardEncoding") not in (
+            "/StandardEncoding", "/WinAnsiEncoding", "/MacRomanEncoding"
+        ):
             raise ValueError("Unsupported encoding")
     stream = page.get_contents()
     ops = stream.operations
@@ -63,6 +66,8 @@ def runs(page):
         if [op for _, op in block] not in (
             [b"BT", b"Tf", b"Tm", b"Tj", b"ET"],
             [b"BT", b"Tf", b"Tm", b"TJ", b"ET"],
+            [b"BT", b"Tf", b"Td", b"Tj", b"ET"],
+            [b"BT", b"Tf", b"Td", b"TJ", b"ET"],
         ):
             raise ValueError("Unsupported text or graphics operators")
         if block[0][0] or block[4][0]:
@@ -71,9 +76,14 @@ def runs(page):
         if len(font_args) != 2 or font_args[0] not in resources["/Font"]:
             raise ValueError("Invalid font resource")
         size = float(font_args[1])
-        if len(matrix) != 6 or list(matrix[:4]) != [1, 0, 0, 1]:
-            raise ValueError("Unsupported text matrix")
-        x, y = map(float, matrix[4:])
+        # Each accepted block starts with BT, which resets the text matrix.
+        if block[2][1] == b"Tm":
+            if len(matrix) != 6 or list(matrix[:4]) != [1, 0, 0, 1]:
+                raise ValueError("Unsupported text matrix")
+            matrix = matrix[4:]
+        if len(matrix) != 2:
+            raise ValueError("Invalid text origin")
+        x, y = map(float, matrix)
         if len(shown) != 1:
             raise ValueError("Unsupported text operands")
         value = shown[0]
@@ -85,6 +95,8 @@ def runs(page):
             ord(c) < 32 or ord(c) > 126 for c in value
         ):
             raise ValueError("Only printable ASCII strings are supported")
+        if value.original_bytes != value.encode("ascii"):
+            raise ValueError("Ambiguous PDF string encoding")
         if not all(math.isfinite(v) for v in (size, x, y)) or not 6 <= size <= 24:
             raise ValueError("Invalid text geometry")
         box = (x - 2, height - y - size - 2, x + len(value) * size * 0.6 + 2,
@@ -105,8 +117,6 @@ def runs(page):
 def native_edit(source, destination, old, fact):
     """Replace one operand; every page is independently verified before output."""
     import hashlib
-
-    from PIL import Image, ImageChops, ImageDraw
 
     destination = Path(destination)
     if destination.exists() or destination.is_symlink():
@@ -196,20 +206,10 @@ def native_edit(source, destination, old, fact):
             for name in ("before", "after"):
                 subprocess.run([
                     "pdftoppm", "-r", "144", "-f", str(number + 1), "-l", str(number + 1),
-                    "-singlefile", "-png", str(base / (name + ".pdf")), str(base / name),
+                    "-singlefile", str(base / (name + ".pdf")), str(base / name),
                 ], check=True, capture_output=True, timeout=30)
-            with Image.open(base / "before.png") as a, Image.open(base / "after.png") as b:
-                if a.size != b.size:
-                    raise ValueError("Rendered geometry changed")
-                diff = ImageChops.difference(a.convert("RGB"), b.convert("RGB"))
-                if number == selected:
-                    if not diff.getbbox():
-                        raise ValueError("Replacement did not render")
-                    ImageDraw.Draw(diff).rectangle(
-                        tuple(round(v * 2) for v in hit["box"]), fill=0
-                    )
-                if diff.getbbox():
-                    raise ValueError("Pixels changed outside approved region")
+            compare_pages(base / "before.ppm", base / "after.ppm",
+                          hit["box"] if number == selected else None)
     with destination.open("xb") as target:
         target.write(revised)
     return {"page_count": len(pages), "edited_page": selected + 1,

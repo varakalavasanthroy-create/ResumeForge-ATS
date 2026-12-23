@@ -14,8 +14,8 @@ def test_cross_industry_regressions_are_measured_and_offline(monkeypatch):
         raise AssertionError("Network must not be used in synthetic benchmarks")
     monkeypatch.setattr("http.client.HTTPConnection", forbidden)
     result = run_benchmark(CASES)
-    assert result["case_count"] == 11
-    assert result["passed"] == 11
+    assert result["case_count"] == 22
+    assert result["passed"] == 22
     assert len({row["domain"] for row in result["results"]}) == 7
     assert all(not row["external_target_verified"] for row in result["results"])
     assert "Synthetic academic project" not in json.dumps(result)
@@ -33,7 +33,7 @@ def test_benchmark_results_are_reproducible():
 def test_benchmark_cli_preserves_existing_output(tmp_path):
     output = tmp_path / "report.json"
     main(["benchmark", "--cases", str(CASES), "--output", str(output)])
-    assert json.loads(output.read_text())["passed"] == 11
+    assert json.loads(output.read_text())["passed"] == 22
     before = output.read_bytes()
     with pytest.raises(SystemExit):
         main(["benchmark", "--cases", str(CASES), "--output", str(output)])
@@ -41,7 +41,7 @@ def test_benchmark_cli_preserves_existing_output(tmp_path):
 
 
 def test_fixture_mismatch_returns_a_failed_case(tmp_path):
-    data = json.loads(CASES.read_text())
+    data = json.loads(CASES.read_text(encoding="utf-8"))
     data["cases"] = [dict(data["cases"][0], expected_best=0)]
     path = tmp_path / "cases.json"
     path.write_text(json.dumps(data))
@@ -51,7 +51,7 @@ def test_fixture_mismatch_returns_a_failed_case(tmp_path):
 
 @pytest.mark.parametrize("changes", [{"synthetic": False}, {"schema": 2}])
 def test_unmarked_dataset_is_rejected(tmp_path, changes):
-    data = json.loads(CASES.read_text()) | changes
+    data = json.loads(CASES.read_text(encoding="utf-8")) | changes
     path = tmp_path / "cases.json"
     path.write_text(json.dumps(data))
     with pytest.raises(ValueError):
@@ -59,7 +59,7 @@ def test_unmarked_dataset_is_rejected(tmp_path, changes):
 
 
 def test_duplicate_or_unsafe_case_ids_rejected(tmp_path):
-    data = json.loads(CASES.read_text())
+    data = json.loads(CASES.read_text(encoding="utf-8"))
     data["cases"][0]["id"] = "../private"
     path = tmp_path / "cases.json"
     path.write_text(json.dumps(data))

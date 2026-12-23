@@ -46,7 +46,7 @@
   },
   {
     "name": "fastapi",
-    "version": "0.165.2",
+    "version": "0.168.4",
     "license_metadata": "MIT",
     "project_urls": [
       "Homepage, https://github.com/fastapi/fastapi",
@@ -64,7 +64,7 @@
   },
   {
     "name": "idna",
-    "version": "3.21",
+    "version": "3.22",
     "license_metadata": "BSD-3-Clause",
     "project_urls": [
       "Changelog, https://github.com/kjd/idna/blob/master/HISTORY.md",
@@ -83,26 +83,11 @@
   },
   {
     "name": "opentelemetry-api",
-    "version": "1.46.1",
+    "version": "1.46.2",
     "license_metadata": "Apache-2.0",
     "project_urls": [
       "Homepage, https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api",
       "Repository, https://github.com/open-telemetry/opentelemetry-python"
-    ]
-  },
-  {
-    "name": "pillow",
-    "version": "13.0.0",
-    "license_metadata": "MIT-CMU",
-    "project_urls": [
-      "Release notes, https://pillow.readthedocs.io/en/stable/releasenotes/index.html",
-      "Changelog, https://github.com/python-pillow/Pillow/releases",
-      "Documentation, https://pillow.readthedocs.io",
-      "Funding, https://tidelift.com/lifter/search/pypi/pillow",
-      "Homepage, https://python-pillow.org",
-      "Mastodon, https://fosstodon.org/@pillow",
-      "Security, https://pillow.readthedocs.io/en/stable/handbook/security.html",
-      "Source, https://github.com/python-pillow/Pillow"
     ]
   },
   {
@@ -129,7 +114,7 @@
   },
   {
     "name": "pypdf",
-    "version": "6.21.4",
+    "version": "7.4.2",
     "license_metadata": "BSD-3-Clause",
     "project_urls": [
       "Bug Reports, https://github.com/py-pdf/pypdf/issues",
@@ -161,12 +146,12 @@
   },
   {
     "name": "starlette",
-    "version": "1.10.0",
+    "version": "1.11.2",
     "license_metadata": "BSD-3-Clause",
     "project_urls": [
       "Homepage, https://github.com/Kludex/starlette",
       "Documentation, https://starlette.dev/",
-      "Changelog, https://starlette.dev/release-notes/",
+      "Changelog, https://github.com/Kludex/starlette/releases",
       "Funding, https://github.com/sponsors/Kludex",
       "Source, https://github.com/Kludex/starlette"
     ]
@@ -197,7 +182,7 @@
   },
   {
     "name": "uvicorn",
-    "version": "0.55.0",
+    "version": "0.58.0",
     "license_metadata": "BSD-3-Clause",
     "project_urls": [
       "Changelog, https://github.com/Kludex/uvicorn/releases",

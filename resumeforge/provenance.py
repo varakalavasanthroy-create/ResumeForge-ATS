@@ -1,6 +1,10 @@
 """Exact source-span support. Sources are supplied by the user and are not authenticated."""
 import hashlib
 
+from .context import scope_conflicts
+from .engine import normalize
+from .sources import registered, verify_link
+
 
 def bind_source(scope, claim):
     """Build an explicit source record from synthetic or user-reviewed text."""
@@ -10,6 +14,8 @@ def bind_source(scope, claim):
 
 
 def verify_source(fact):
+    if registered(fact):
+        return verify_link(fact)
     citation = fact.get("citation")
     if not isinstance(citation, dict):
         raise TypeError("Document-supported claims require a citation")
@@ -42,7 +48,7 @@ def verify_source(fact):
 def verify_ledger(registry):
     accepted = {"VERIFIED", "DOCUMENT_SUPPORTED", "USER_CONFIRMED"}
     for fact in registry.values():
-        if fact["status"] in {"VERIFIED", "DOCUMENT_SUPPORTED"}:
+        if registered(fact) or fact["status"] in {"VERIFIED", "DOCUMENT_SUPPORTED"}:
             verify_source(fact)
         contradictions = fact.get("contradicts", [])
         if not isinstance(contradictions, list) or any(
@@ -53,13 +59,17 @@ def verify_ledger(registry):
             registry[key]["status"] in accepted for key in contradictions
         ):
             raise ValueError("Conflicting accepted evidence records")
+    scope_conflicts(registry, accepted)
     values: dict[tuple[str, str], str] = {}
     for fact in registry.values():
         if fact["status"] not in accepted or "fact_key" not in fact:
             continue
-        key = (fact["scope"], fact["fact_key"])
+        key = (normalize(fact["scope"]), fact["fact_key"])
         if not isinstance(key[1], str) or not isinstance(fact.get("value"), str):
             raise TypeError("Structured facts require string keys and values")
+        if not key[1].strip() or not fact["value"].strip():
+            raise ValueError("Structured fact keys and values must be nonempty")
+        key = (key[0], normalize(key[1]))
         if key in values and values[key] != fact["value"]:
             raise ValueError("Contradictory values within the same scope")
         values[key] = fact["value"]

@@ -1,26 +1,34 @@
-# Ten-stage priority acceptance record
+# Ten-stage acceptance record
 
-This table distinguishes implemented behavior, measured verification and unfinished scope. It is not a declaration that the original full product brief is production complete.
+This development branch covers the local implementation tasks. The external evidence for stages 4, 6, 9 and 10 is pending. No user data, paid model calls or live checker submissions were used for this work.
 
-| Priority stage | Verified implementation / evidence | Remaining boundary |
+| Stage | Implemented and tested locally | Boundary |
 | --- | --- | --- |
-| 1. P0 factual claims and context | Exact scoped source-text spans/hashes, accepted statuses, immutable claim reconstruction, complete-line qualifier retention, explicit contradiction/structured-value gates; provenance/context and profile regressions | Sources are supplied by a reviewer. No document authenticity or universal natural-language truth certification; full raw-source registry remains a roadmap item |
-| 2. P0 native PDF preservation | One-to-five-page standard Courier-family Tj/single-string TJ edits, aligned scope, equal ASCII widths, operator/font/box checks and independent all-page Poppler text/pixel comparison; unsupported-feature and faulty-writer regressions | Restricted safe subset. Embedded subsets, proportional fonts, graphics, forms, arbitrary layouts and automatic native search integration remain unsupported |
-| 3. P1 semantic embeddings | Explicit offline Sentence Transformers loading, loopback Ollama embeddings, normalized cosine suggestions, bounded cache and truncation rejection | Real synthetic CPU smoke passed (runs 47656107058 and 47657020877); no general accuracy benchmark or embedding search objective |
-| 4. P1 local/cloud LLM | Ollama structured evidence-ID selection verified live with synthetic data; separate OpenAI Responses adapter with request digest consent, zero default attempts and mocks | No live paid/cloud call; cloud requires a key, consent and spending decision. Gemini/Claude not implemented |
-| 5. P1 multi-objective iteration | Deterministic coverage/readability/brevity objectives, weighted selection, Pareto frontier, coverage nonregression, deduplication, budgets, legacy checkpoints, crash replay, verified version export and explicit pause/cancel/resume | Objectives are transparent heuristics, not calibrated recruiter or employer scores; time budgets are checked at bounded work boundaries |
-| 6. P1 external ATS integration | Hash-bound manual adapters, unchanged-JD checks, label/provider separation, denominator-aware comparisons, error/quota records and mock tests | No authorized live scoring API configured. Current interface/terms review is in EXTERNAL_CHECKERS.md |
-| 7. P2 live dashboard | Real background jobs, progress, local file extraction/upload, comparisons/downloads, controls, evidence profiles, manual receipts and observed outcome tables; Chromium and container restart checks | Single-user loopback MVP. Guided career editing, broad PDF visual comparison and a complete multi-page product interface remain open |
-| 8. P2 industry benchmarks | Eleven synthetic functional cases across seven industries, installed CLI execution and preserved measured outputs | Small regression dataset, not academic parsing accuracy, fair-hiring evaluation or recruitment effectiveness evidence |
-| 9. P2 release/package | Exact-commit Verify and Quality audit gates, wheel/sdist build, strict metadata, fresh installed CLI/native demo, GitHub prerelease artifacts and checksums | Public GitHub publication is performed by the trusted workflow after gates pass. PyPI ownership and publishing authorization are unverified |
-| 10. P3 conversion analytics | Local append-only application updates, explicit outcome flags, known/unknown denominators, cohorts, Wilson intervals and privacy-first aggregate export; synthetic regressions | No real application data collected and no causal improvement, shortlist probability or future hiring estimate |
+| 1 · Factual claims | [Full-source registry](SOURCES.md) stores original bytes, extracted text and immutable review receipts. Complete-line claims, qualifiers, scoped conflicts and changed evidence are checked on reuse. | Authenticity and human review quality remain outside mechanical verification. |
+| 2 · Native PDF | [Native search](SOURCE_AND_PDF.md) handles one to five simple Courier pages, named encodings, Tj and single-string TJ, with all-page extraction, pixel checks, crash recovery and version export. | Complex layouts, embedded subsets, proportional fonts and graphics fail closed. |
+| 3 · Embeddings | [Semantic text search](LOCAL_MODELS.md) uses an explicit local directory, file and vector digests, a bounded SQLite cache and a restart probe. Tests cover drift, input limits, score comparison and restart. | This objective was tested with offline fixtures. Real CPU inference for the earlier standalone adapter is documented separately. |
+| 4 · Local and cloud models | Structured local evidence selection and consent-bound OpenAI requests have offline coverage. [Previous synthetic runs](LIVE_MODEL_VALIDATION.md) cover the standalone local adapters. | New live inference and paid cloud verification are deferred. |
+| 5 · Iteration | [Pareto search](MULTIOBJECTIVE.md), deterministic evidence gates, optional semantic weighting, coverage checks, committed rounds, pause, cancel, resume and verified version exports. | Scores are internal heuristics. Timing checks occur at bounded work boundaries. |
+| 6 · External ATS | [Manual checkers](EXTERNAL_CHECKERS.md) retain provider, label, unchanged JD, hashes, quota status and measurement provenance. | No authorized live scoring interface or verified provider measurement is available. |
+| 7 · Dashboard | [Guided profile and document editing](EDITING.md), protected citations, PDF page pairs, DOCX and LaTeX substitutions, exact diff, private jobs and download checks. | Single-user loopback only. DOCX and LaTeX layout require visual review. |
+| 8 · Benchmarks | [22 synthetic cases](BENCHMARKS.md) across seven fields include multilingual terms, negative clauses, instruction-like input, alternatives and eligibility. | Fixtures measure regressions. No licensed real-world evaluation corpus was used. |
+| 9 · Packaging | Wheel and sdist build, fresh installation, installed optimizer and native PDF smoke, dependency audit, type checks, CI definitions for Linux, Windows and macOS. | PyPI ownership, availability and authorization are unverified. No new release or tag. |
+| 10 · Outcomes | [Private journal](OUTCOME_ANALYTICS.md) records revisions, cohorts, context counts, known and unknown denominators, observed rates and Wilson intervals. | Voluntary real-world data is absent. No causal effect or hiring estimate. |
 
-## Measured QA
+## Reproduce the local checks
 
-The expanded release implementation passed 209 tests on Python 3.11–3.13 in Verify run 47661337983. With branch and subprocess measurement enabled, it measured 85% combined coverage: native preservation 94%, provenance/multi-objective search 92%, and coverage search 90%. Fresh-wheel CLI/native verification, real Chromium controls, container restart, lint and builds passed. Exact publication totals and commit identity belong to coverage.json and release-evidence.json.
+Use Python 3.13, Poppler and a complete Git checkout. Follow [CONTRIBUTING.md](../CONTRIBUTING.md) for setup. The browser check needs Chromium and the browser extra. The container restart test needs a local Docker daemon.
 
-The local model smoke was real inference using only synthetic text. Routine CI does not download models. Cloud and ATS tests are offline mocks/manual imports and are not presented as live measurements.
+```sh
+python -m pytest -q --cov=resumeforge
+ruff check .
+python scripts/quality_audit.py
+resumeforge benchmark --cases examples/industry_benchmarks.json
+python -m build
+python scripts/installed_smoke.py
+python scripts/dashboard_smoke.py
+docker build -t resumeforge .
+python scripts/docker_smoke.py
+```
 
-Current and reachable-history secret detectors use a positive control. Reviewed matches are immutable public hashes and the deliberately rejected synthetic user:password loopback URL. Novel findings block the quality gate. Advisory/static/type results and their scope are retained as release evidence.
-
-See ROADMAP.md for remaining acceptance work and PROGRESS.md for the persistent checkpoint.
+See [the development checkpoint](../PROGRESS.md) for measured results and [the roadmap](../ROADMAP.md) for the outstanding evidence.

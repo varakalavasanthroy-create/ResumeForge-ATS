@@ -1,29 +1,27 @@
 # Development checkpoint
 
-## Current implemented source
+## Current branch
 
-Merged verified slices include source qualifier preservation, restricted multi-page Courier editing, live local model validation, optional request-consented cloud selection, multi-objective/Pareto optimization, private background jobs, document upload, career profiles, manual score history, seven-industry regression cases and observational outcome analytics.
+The [stage record](docs/PRIORITY_DEVELOPMENT.md) links each of the ten priorities to implementation, tests and remaining constraints. This work builds on the v0.3.0 prerelease. Existing releases and tags are unchanged.
 
-The last merged implementation milestone before release consolidation is 43a59467d07da0bed71e482736c429855208e1dd (career dashboard). Its exact branch checks passed: Verify 47659292588 and Quality audit 47659292599. The branch measured 187 passing tests, 84% combined line/branch coverage, and successful real browser/container checks on Python 3.12, with Python 3.11/3.13 also passing.
+- Reviewed claims can reference complete private source files. Strict source mode requires matching approvals. The legacy inline format remains supported.
+- The native optimizer evaluates authorized PDF substitutions, verifies every page, replays committed versions and exports the original bytes for version zero.
+- Optional CPU semantic scoring records model, input and vector fingerprints in a local checkpoint. No model download runs during normal tests.
+- The dashboard provides a guided profile editor, protected cited records, a before-and-after PDF comparison and single-line DOCX and LaTeX edits. Existing text jobs retain their own controls and version history.
+- Application drafts, interview questions and study prompts use the scoped ledger. The journal reports cohort context without exporting employer or role names.
 
-## Release consolidation
+## Local QA
 
-The v0.3 release branch strengthens native PDF rejection coverage, gates novel secret findings against reviewed immutable public source locations, adds fresh-wheel entry-point validation and gathers exact-commit synthetic artifacts. Expanded tests measured 209 passing cases on Python 3.11–3.13 in Verify run 47661337983, with 85% combined coverage, 94% native PDF coverage, 92% provenance/multi-objective coverage and 90% coverage-search coverage. Fresh-wheel CLI/native verification, Chromium upload/profile/outcome controls, container restart, package and Docker builds passed. The latest documentation-only revision is rechecked before merge/publication.
+The final Linux runs passed **284 tests each on Python 3.11, 3.12 and 3.13**. Branch and subprocess coverage on Python 3.13 measured **86.14% combined coverage**. Ruff, mypy, the package advisory check, the Bandit high-severity gate and the current and historical source checks passed. The scanners identified no unreviewed secrets or runtime license entries. Local runs have a deprecation warning from the FastAPI and Starlette test client.
 
-Subprocess coverage exposed trusted dependency initialization consuming the document CPU allowance on an instrumented Python 3.12 runner. The worker now retains a 512 MB address-space cap, initializes the trusted parser before assigning an additional eight CPU seconds, and bounds total wall time at twenty seconds. Untrusted document parsing still occurs after limits are set. No unsafe fallback or general resource-limit bypass was added.
+The synthetic benchmark runner passed 22 of 22 cases spanning seven industries. A Chromium run exercised profile creation, unchanged citations, a two-page PDF comparison, its download and mobile sizing. The installed-wheel check reproduced the synthetic 33.33% to 66.67% coverage example and verified native PDF editing. These are internal regression results.
 
-The existing v0.2.0 GitHub prerelease remains unchanged. The next publication is a prerelease, not production-ready v1.0. Git records the exact subsequent commits; release-evidence.json records the actual tested SHA and workflow IDs.
+Run branch and subprocess coverage on Python 3.13. The Python 3.12 tracing run in this environment exceeded the document worker timeout while importing the PDF library’s large glyph table. Ordinary tests use the same document limits on each supported Python version. CI collects coverage on 3.13 and runs the full suite on 3.11 and 3.12 without instrumentation. The separate Windows and macOS workflow exercises portable paths.
 
-## Blockers and limitations
+## Deferred evidence
 
-- Private Windows workflow files are unavailable in this cloud execution context. No personal document or historical private receipt was copied into public source.
-- This session's local filesystem is read-only. Authorized GitHub connector edits and GitHub Actions provide implementation and execution; the old local checkout is not the current source.
-- Broad native fonts/layouts, full raw-source provenance, editable DOCX/LaTeX rewriting, automatic native/embedding search integration and richer guided UI remain incomplete.
-- Cloud live use needs explicit request consent, credentials and a spending decision. No paid calls were made.
-- No authorized ATS scoring API is configured; manual import is supported. No private checker upload was performed.
-- PyPI ownership/publishing authorization and repository administration settings are unverified.
-- Real-world effectiveness cannot be measured without voluntary actual outcome observations. Current data is synthetic.
+- **Live providers** require approved interfaces, exact-input consent, quotas and cost controls. The standalone local adapters have previous synthetic results. The new objective has offline validation. No private uploads, paid calls or provider measurements were made.
+- **PyPI publication** requires verified package ownership, name availability and explicit authorization. A local wheel or GitHub tag cannot establish those conditions.
+- **Real outcomes** need voluntary observations in private storage. Cohort summaries and uncertainty estimates describe the recorded sample. They cannot predict hiring or establish causality.
 
-## Next execution step
-
-Require green exact-commit functional and quality gates, merge the release consolidation, verify the GitHub tag/asset SHA and publication workflow, and preserve the ten-stage status with actual final results. Continue the documented roadmap without weakening evidence or preservation gates.
+See the [remaining roadmap](ROADMAP.md) for acceptance criteria and the [changelog](CHANGELOG.md) for release history.

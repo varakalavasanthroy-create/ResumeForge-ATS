@@ -17,7 +17,12 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: sudo apt-get update && sudo apt-get install -y poppler-utils
       - run: pip install '.[dev]' build
-      - run: |
+      - name: Test supported Python versions without instrumentation
+        if: matrix.python != '3.13'
+        run: python -m pytest -q
+      - name: Test with branch and subprocess coverage on Python 3.13
+        if: matrix.python == '3.13'
+        run: |
           mkdir -p artifacts
           python -m pytest -q --cov=resumeforge --cov-report=term-missing --cov-report=json:artifacts/coverage.json --cov-report=xml:artifacts/coverage.xml
       - run: resumeforge benchmark --cases examples/industry_benchmarks.json --output benchmark-report.json
@@ -29,22 +34,22 @@ jobs:
       - run: ruff check .
       - run: python -m build
       - name: Verify built wheel user entry points
-        if: matrix.python == '3.12'
+        if: matrix.python == '3.13'
         run: python scripts/installed_smoke.py
       - run: docker build -t resumeforge .
       - name: Verify container job persistence
-        if: matrix.python == '3.12'
+        if: matrix.python == '3.13'
         run: python scripts/docker_smoke.py
       - name: Install browser QA tools
-        if: matrix.python == '3.12'
+        if: matrix.python == '3.13'
         run: |
           pip install '.[browser]'
           playwright install --with-deps chromium
       - name: Verify live synthetic dashboard
-        if: matrix.python == '3.12'
+        if: matrix.python == '3.13'
         run: python scripts/dashboard_smoke.py
       - uses: actions/upload-artifact@v4
-        if: always() && matrix.python == '3.12'
+        if: always() && matrix.python == '3.13'
         with:
           name: dashboard-smoke
           path: artifacts/

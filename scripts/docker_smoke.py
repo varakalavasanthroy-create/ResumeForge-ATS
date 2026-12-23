@@ -26,6 +26,7 @@ def main():
     def start():
         identifier = subprocess.check_output([
             "docker", "run", "-d", "--rm", "--read-only", "--tmpfs", "/tmp",
+            "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=128",
             "-p", "127.0.0.1:18000:8000", "--mount",
             f"type=volume,source={volume},target=/home/forge/data", "resumeforge",
         ], text=True).strip()

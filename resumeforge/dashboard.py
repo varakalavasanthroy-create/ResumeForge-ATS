@@ -235,9 +235,26 @@ HTML = r"""<!doctype html>
         height: 170px;
         margin: 16px 0;
       }
+      #source-info { overflow-wrap: anywhere; }
       #run-title {
         overflow-wrap: anywhere;
       }
+      .grid > *, main, .shell > *, fieldset { min-width: 0; }
+      fieldset { border: 1px solid var(--border); border-radius: 10px; margin: 18px 0; padding: 16px; }
+      legend { font-weight: 600; padding: 0 6px; }
+      input[type=text], select {
+        display: block; width: 100%; padding: 10px; border: 1px solid var(--border);
+        border-radius: 7px; margin-top: 6px; font: inherit; font-weight: 400;
+      }
+      input[type=file] { max-width: 100%; }
+      :focus-visible { outline: 3px solid #087483; outline-offset: 3px; }
+      .proof { border-left: 3px solid var(--green); padding: 10px 14px; background: #f3f7f4;
+               overflow-wrap: anywhere; margin: 12px 0; }
+      #pages img { display: block; width: 100%; border: 1px solid var(--border); }
+      #pages figure { margin: 12px 0; }
+      #pages figcaption { margin: 5px 0; font-weight: 600; }
+      #document-output { margin-top: 16px; }
+      #document-diff { padding: 14px 0; }
       @media (max-width: 900px) {
         .shell {
           grid-template-columns: 1fr;
@@ -308,6 +325,22 @@ HTML = r"""<!doctype html>
                 <button type="button" id="load-profile">Load saved profile</button>
                 <button type="button" id="save-profile">Save evidence profile</button>
               </div>
+              <fieldset>
+                <legend>Review a claim</legend>
+                <label>Evidence record
+                  <select id="fact-choice"><option value="">New self-attestation</option></select>
+                </label>
+                <p class="proof" id="fact-note" role="status">Keep the employer or project and all qualifications in context.</p>
+                <div class="grid">
+                  <label>Record ID<input type="text" id="fact-id" maxlength="128" /></label>
+                  <label>Employer or project<input type="text" id="fact-scope" maxlength="256" /></label>
+                </div>
+                <label>Complete claim<input type="text" id="fact-claim" maxlength="4000" /></label>
+                <label>Source or basis<input type="text" id="fact-source" maxlength="512" /></label>
+                <label><input id="fact-confirm" type="checkbox" /> I confirm the exact claim and its context.</label>
+                <button type="button" id="apply-fact">Add to draft</button>
+                <p class="muted">Save the evidence profile to keep changes. Import a reviewed citation in the JSON field for document editing.</p>
+              </fieldset>
               <label
                 >Evidence records in JSON<textarea id="e" rows="5">[]</textarea>
               </label>
@@ -332,6 +365,31 @@ HTML = r"""<!doctype html>
           <details id="analysis-panel" hidden>
             <summary>Requirement analysis</summary>
             <pre id="analysis"></pre>
+          </details>
+        </section>
+        <section class="panel" id="document-editor">
+          <details>
+            <summary>Compare and edit a source document</summary>
+            <p>Replace one complete line under its matching scope. Choose a cited record from Career evidence. Only the verified PDF path checks layout.</p>
+            <div class="grid">
+              <label>Original file
+                <input type="file" id="edit-file" accept=".pdf,.docx,.tex" />
+              </label>
+              <label>Replacement from evidence
+                <select id="edit-id"><option value="">Choose a cited record</option></select>
+              </label>
+            </div>
+            <label>Exact original line<input type="text" id="edit-old" maxlength="4000" /></label>
+            <p class="proof" id="edit-preview">Select a source-supported claim to review the replacement.</p>
+            <p class="muted">Use a single-run DOCX paragraph, a literal line in a simple LaTeX article or report, or an equal-width line in a supported Courier PDF. Keep the original file.</p>
+            <button type="button" id="compare-edit" class="primary">Verify and compare</button>
+            <span id="edit-status" role="status"></span>
+            <div id="document-output" hidden>
+              <a id="edit-download">Download edited document</a>
+              <pre id="document-diff" aria-label="Document changes"></pre>
+              <div id="pages"></div>
+              <details><summary>Verification receipt</summary><pre id="edit-receipt"></pre></details>
+            </div>
           </details>
         </section>
         <section class="panel" id="monitor">
@@ -848,6 +906,132 @@ HTML = r"""<!doctype html>
       el("resume-file").onchange = () => extractFile("resume-file", "r");
       el("jd-file").onchange = () => extractFile("jd-file", "j");
       let profileRevision = "";
+      const fields = ["id", "scope", "claim", "source"];
+      let editRevision = 0;
+      function clearDocument() {
+        editRevision++;
+        const download = el("edit-download");
+        if (download.hasAttribute("href")) URL.revokeObjectURL(download.href);
+        download.removeAttribute("href");
+        el("document-output").hidden = true;
+        el("pages").replaceChildren();
+        for (const id of ["edit-status", "document-diff", "edit-receipt"]) el(id).textContent = "";
+      }
+      function ledger() {
+        const data = JSON.parse(el("e").value);
+        if (!Array.isArray(data) || data.some(f => !f || typeof f.id !== "string") ||
+            new Set(data.map(f => f.id)).size !== data.length) throw Error("Use a list of unique evidence IDs.");
+        return data;
+      }
+      function displayFact() {
+        const record = ledger().find(f => f.id === el("fact-choice").value);
+        const locked = record && (record.status !== "USER_CONFIRMED" ||
+          Object.keys(record).some(k => ![...fields, "status"].includes(k)));
+        for (const key of fields) {
+          el("fact-" + key).value = record?.[key] ?? "";
+          el("fact-" + key).readOnly = Boolean(locked || (record && key === "id"));
+        }
+        el("fact-confirm").disabled = Boolean(locked);
+        el("fact-confirm").checked = false;
+        el("apply-fact").disabled = Boolean(locked);
+        el("apply-fact").textContent = record ? "Update draft" : "Add to draft";
+        el("fact-note").textContent = locked ? record.status + " · Read only. Retain its original citation and constraints." :
+          "Only self-attested records can be changed here. Include limits on your experience.";
+      }
+      function refreshFacts(selected = "") {
+        clearDocument();
+        el("fact-choice").replaceChildren(new Option("New self-attestation", ""));
+        el("edit-id").replaceChildren(new Option("Choose a cited record", ""));
+        el("edit-preview").textContent = "Select a source-supported claim to review the replacement.";
+        try {
+          for (const record of ledger()) {
+            const label = record.id + " · " + record.scope;
+            el("fact-choice").add(new Option(label, record.id));
+            if (["VERIFIED", "DOCUMENT_SUPPORTED"].includes(record.status))
+              el("edit-id").add(new Option(label, record.id));
+          }
+          el("fact-choice").value = selected;
+          displayFact();
+        } catch {
+          el("apply-fact").disabled = true;
+          el("fact-note").textContent = "Check the evidence JSON and record IDs.";
+        }
+      }
+      el("e").oninput = () => refreshFacts();
+      el("fact-choice").onchange = displayFact;
+      for (const key of fields) el("fact-" + key).oninput = () => { el("fact-confirm").checked = false; };
+      el("apply-fact").onclick = () => {
+        try {
+          const records = ledger();
+          const record = {status: "USER_CONFIRMED"};
+          for (const key of fields) {
+            record[key] = el("fact-" + key).value.trim();
+            if (!record[key]) throw Error("Complete all four claim fields.");
+          }
+          if (!el("fact-confirm").checked) throw Error("Confirm this claim before applying it.");
+          const index = records.findIndex(f => f.id === record.id);
+          if (index < 0) records.push(record);
+          else if (el("fact-choice").value === record.id && records[index].status === "USER_CONFIRMED" &&
+                   Object.keys(records[index]).every(k => k in record)) records[index] = record;
+          else throw Error("Use a new record ID. Existing supported claims are protected.");
+          el("e").value = JSON.stringify(records, null, 2);
+          refreshFacts(record.id);
+          el("fact-note").textContent = "Draft updated. Save the evidence profile to keep this change.";
+        } catch (error) { el("fact-note").textContent = error.message; }
+      };
+      el("edit-file").onchange = clearDocument;
+      el("edit-old").oninput = clearDocument;
+      el("edit-id").onchange = () => {
+        clearDocument();
+        const f = ledger().find(record => record.id === el("edit-id").value);
+        el("edit-preview").textContent = f ? f.scope + " — " + f.claim : "Choose a cited record.";
+      };
+      el("compare-edit").onclick = async () => {
+        clearDocument();
+        const generation = editRevision;
+        el("compare-edit").disabled = true;
+        try {
+          const file = el("edit-file").files[0], old = el("edit-old").value;
+          const fact = ledger().find(record => record.id === el("edit-id").value);
+          if (!file || file.size > 5000000 || !old.trim() || !fact)
+            throw Error("Choose a file up to 5 MB, a cited record and the original line.");
+          const suffix = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+          el("edit-status").textContent = "Verifying locally…";
+          const content = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(",")[1]);
+            reader.onerror = () => reject(Error("File read failed"));
+            reader.readAsDataURL(file);
+          });
+          const result = await (await request("/documents/edit", "POST", {suffix, content, fact, old})).json();
+          if (generation !== editRevision) return;
+          const link = el("edit-download");
+          const bytes = Uint8Array.from(atob(result.content), c => c.charCodeAt(0));
+          link.href = URL.createObjectURL(new Blob([bytes], {type:"application/octet-stream"}));
+          link.download = "edited" + suffix;
+          el("document-diff").textContent = result.diff;
+          el("edit-receipt").textContent = JSON.stringify(result.receipt, null, 2);
+          result.previews.forEach((pair, i) => {
+            const row = document.createElement("div");
+            row.className = "grid";
+            pair.forEach((data, j) => {
+              const figure = document.createElement("figure"), img = new Image();
+              const caption = document.createElement("figcaption");
+              caption.textContent = (j ? "Edited" : "Original") + " · Page " + (i+1);
+              img.alt = caption.textContent + ". See the text changes above.";
+              img.src = "data:image/png;base64," + data;
+              figure.append(caption, img);
+              row.append(figure);
+            });
+            el("pages").append(row);
+          });
+          el("document-output").hidden = false;
+          el("edit-status").textContent = result.previews.length ? "All pages verified. Review the changes." :
+            "Source text checked. Review layout in your editor.";
+        } catch (error) {
+          if (generation === editRevision) el("edit-status").textContent = error.message;
+        } finally { el("compare-edit").disabled = false; }
+      };
       async function refreshCareer() {
         const data = await (await request("/career")).json();
         el("applications").textContent = JSON.stringify(data.applications, null, 2);
@@ -873,6 +1057,7 @@ HTML = r"""<!doctype html>
           const data = await (await request("/career/profile")).json();
           profileRevision = data.revision;
           el("e").value = JSON.stringify(data.evidence, null, 2);
+          refreshFacts();
           message("Loaded the saved local evidence profile.");
         } catch (error) { message(error.message); }
       };
@@ -921,6 +1106,7 @@ HTML = r"""<!doctype html>
           await request("/career", "DELETE");
           profileRevision = "";
           el("e").value = "[]";
+          refreshFacts();
           el("confirm-career-delete").checked = false;
           await refreshCareer();
           message("Deleted the saved profile and journal. Existing run snapshots remain.");

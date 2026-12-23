@@ -31,3 +31,24 @@ def test_existing_claim_preserves_source_scope(tmp_path):
     fact["citation"] = bind_source(fact["scope"], fact["claim"])
     r = optimize("Resume", "FEA", [fact], Config(), tmp_path / "db")
     assert "Academic beam project — Used finite element analysis." in r["text"]
+
+
+@pytest.mark.parametrize("text", ["Haven’t used Python", "Didn't use Python",
+    "Sin experiencia en Python", "Sans expérience en Python", "Keine Erfahrung mit Python",
+    "Proposed Python training"])
+def test_qualifiers_across_languages(text):
+    assert metrics(text, "Python")["internal_index"] == 0
+
+
+def test_scope_only_does_not_supply_skills(tmp_path):
+    one = {"id": "a", "scope": "Python project", "source": "Synthetic record",
+           "status": "USER_CONFIRMED", "claim": "Used SQL."}
+    result = optimize("Resume", "Python", [one], Config(), tmp_path / "db")
+    assert not result["ids"]
+
+
+def test_unreviewed_eligibility_is_never_inferred():
+    result = metrics("10 years experience", "5+ years of Python; visa sponsorship; GPA 3.0")
+    assert [row["category"] for row in result["eligibility_review"]] == [
+        "experience", "authorization", "education"]
+    assert all(row["status"] == "unknown" for row in result["eligibility_review"])

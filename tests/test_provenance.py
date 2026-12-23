@@ -96,3 +96,17 @@ def test_complete_later_source_line_can_be_cited():
               "citation": {"text": text, "sha256": hashlib.sha256(text.encode()).hexdigest(),
                            "scope": scope, "start": start, "end": start + len(claim)}}
     assert verify_source(record)["support"] == "exact_source_span"
+
+
+@pytest.mark.parametrize("a,b", [
+    ("Used Python.", "I did not use Python."),
+    ("Built pipelines.", "Never built pipelines."),
+    ("Reduced cost by 10% in April.", "Reduced cost by 20% in April."),
+])
+def test_scoped_conflicts(a, b):
+    x = {"id": "x", "scope": "Lab", "source": "Synthetic note",
+         "status": "USER_CONFIRMED", "claim": a}
+    y = {**x, "id": "y", "scope": " LAB ", "claim": b}
+    with pytest.raises(ValueError, match="Contradictory"):
+        validate([x, y])
+    assert len(validate([x, {**y, "scope": "Other project"}])) == 2

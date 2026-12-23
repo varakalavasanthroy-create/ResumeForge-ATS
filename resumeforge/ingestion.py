@@ -10,6 +10,8 @@ import threading
 import zipfile
 from pathlib import PurePosixPath
 
+from .worker_limits import worker_memory
+
 MAX_BYTES = 5_000_000
 MAX_TEXT = 200_000
 parser_slot = threading.BoundedSemaphore(1)
@@ -104,18 +106,19 @@ def extract_bytes(data, filename):
 
 def worker():
     try:
-        if sys.platform != "win32":
-            import resource
+        with worker_memory(512):
+            if sys.platform != "win32":
+                import resource
 
-            resource.setrlimit(resource.RLIMIT_AS, (512 * 1024 * 1024,) * 2)
-            modules = {".pdf": "pypdf", ".docx": "docx"}
-            if sys.argv[2] in modules:
-                importlib.import_module(modules[sys.argv[2]])
-            usage = resource.getrusage(resource.RUSAGE_SELF)
-            cpu_limit = math.ceil(usage.ru_utime + usage.ru_stime) + 8
-            resource.setrlimit(resource.RLIMIT_CPU, (cpu_limit, cpu_limit))
-        report = parse(sys.stdin.buffer.read(MAX_BYTES + 1), sys.argv[2])
-        sys.stdout.write(json.dumps(report, ensure_ascii=False))
+                modules = {".pdf": "pypdf", ".docx": "docx"}
+                if sys.argv[2] in modules:
+                    importlib.import_module(modules[sys.argv[2]])
+                usage = resource.getrusage(resource.RUSAGE_SELF)
+                cpu_limit = math.ceil(usage.ru_utime + usage.ru_stime) + 8
+                resource.setrlimit(resource.RLIMIT_CPU, (cpu_limit, cpu_limit))
+            report = parse(sys.stdin.buffer.read(MAX_BYTES + 1), sys.argv[2])
+            output = json.dumps(report, ensure_ascii=False)
+        sys.stdout.write(output)
     except MemoryError:
         raise SystemExit(3) from None
     except ImportError:

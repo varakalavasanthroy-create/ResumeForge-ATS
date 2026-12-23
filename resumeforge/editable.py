@@ -16,6 +16,7 @@ from .optimizer import validate
 from .pdf_native import native_edit
 from .provenance import verify_source
 from .sources import digest
+from .worker_limits import worker_memory
 
 
 def _docx(data, old, scope, new):
@@ -144,14 +145,15 @@ def edit(data, suffix, old, fact):
 
 
 def worker():
-    if sys.platform != "win32":
-        import resource
-        resource.setrlimit(resource.RLIMIT_AS, (768 * 1024**2,)*2)
-        resource.setrlimit(resource.RLIMIT_CPU, (40, 40))
-    request = json.load(sys.stdin)
-    result = edit(base64.b64decode(request["content"], validate=True), request["suffix"],
-                  request["old"], request["fact"])
-    print(json.dumps(result))
+    with worker_memory(768):
+        if sys.platform != "win32":
+            import resource
+            resource.setrlimit(resource.RLIMIT_CPU, (40, 40))
+        request = json.load(sys.stdin)
+        result = edit(base64.b64decode(request["content"], validate=True), request["suffix"],
+                      request["old"], request["fact"])
+        output = json.dumps(result)
+    print(output)
 
 
 if __name__ == "__main__":

@@ -3,15 +3,22 @@
 </h1>
 
 <p align="center">
+  <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/tests.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/tests.yml/badge.svg?branch=main&amp;event=push" alt="Linux tests, browser and Docker checks on main"></a>
+  <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/desktop.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/desktop.yml/badge.svg?branch=main&amp;event=push" alt="macOS and Windows compatibility on main"></a>
+  <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/quality.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/quality.yml/badge.svg?branch=main&amp;event=push" alt="Quality and security audit on main"></a>
+  <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/release.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/release.yml/badge.svg?branch=main&amp;event=workflow_run" alt="Package verification and release workflow on main"></a>
+</p>
+
+<p align="center">
   <a href="#quick-start"><strong>Quick start</strong></a> ·
-  <a href="#run-the-example">CLI</a> ·
-  <a href="docs/DASHBOARD.md">Dashboard</a><br>
+  <a href="#features">Features</a> ·
+  <a href="#compatibility-and-test-results">Test results</a> ·
+  <a href="#run-the-example">CLI example</a> ·
   <a href="#architecture">Architecture</a> ·
-  <a href="#how-selection-works">Selection</a> ·
   <a href="#development-roadmap">Roadmap</a>
 </p>
 
-**ResumeForge ATS** helps you tailor a resume to a job description using facts you can back up. Run it locally, see which requirements match, and review the exact text the optimizer adds. The core workflow needs no API key or paid service.
+**ResumeForge ATS** compares a resume with a job description, finds missing requirements and suggests wording from evidence you supply. Review each change alongside its source, keep the version you prefer and see which gaps remain. The core workflow runs locally without an API key.
 
 ## One project, one new match
 
@@ -24,24 +31,75 @@ The [sample job](examples/optimization-jd.txt) asks for Python and finite elemen
 > [!IMPORTANT]
 > Coverage measures the share of recognized requirements that match. It cannot predict an employer’s ATS score or a hiring decision. Eligibility checks run separately. Review the original sources for accuracy and authenticity.
 
+## Features
+
+| Task | What you can do |
+| --- | --- |
+| [Check a job description](docs/PREPARATION.md) | Match skills and alternatives, flag negated or limited experience, and review degree, work authorization and other eligibility requirements separately. |
+| [Trace a claim to its source](docs/SOURCES.md) | Register a complete PDF, DOCX or TXT file. Approve a heading and full claim line, then use `--require-sources` to reject missing or changed records. |
+| [Edit a career profile](docs/EDITING.md) | Add self-attested claims in a guided form. Cited records stay read-only in the form so their original scope and qualifiers remain intact. |
+| [Compare and recover versions](docs/LIVE_JOBS.md) | Watch a search, pause or resume it, compare the exact text diff, download a report or roll back to an earlier version. |
+| [Review document edits](docs/SOURCE_AND_PDF.md) | Compare PDF pages side by side and verify text and pixels on every page. The [document editor](docs/EDITING.md) also supports cited replacements in simple DOCX paragraphs and supplied LaTeX source. |
+| [Rank supported changes](docs/MULTIOBJECTIVE.md) | Balance coverage, readability and brevity. Optional [local semantic scoring](docs/LOCAL_MODELS.md#checkpointed-semantic-scoring) records model and vector hashes so a restart can detect drift. |
+| [Prepare an application](docs/PREPARATION.md) | Draft a cover letter from relevant claims, practice interview questions tied to evidence IDs and build a study plan for gaps. |
+| [Track applications](docs/CAREER_DASHBOARD.md) | Import manual checker receipts and compare observed shortlist, interview and offer rates across cohorts. [Outcome reports](docs/OUTCOME_ANALYTICS.md) show missing data and confidence intervals. |
+
+## Compatibility and test results
+
+The badges above track `main` live. The results below come from [commit `15d851b`](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/commit/15d851b), which includes the [macOS document worker fix](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/pull/35). Each test count is for one environment.
+
+| GitHub Actions runner | Python | Tests passed | Synthetic benchmarks |
+| --- | --- | --- | --- |
+| [macOS 26 · Apple silicon](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/runs/51249024560/job/158303569979) | 3.13 | **96** desktop tests | **22/22** |
+| [Windows Server 2025](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/runs/51249024560/job/158303569487) | 3.13 | **96** desktop tests | **22/22** |
+| [Ubuntu 26.04](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/runs/51249023263) | [3.11](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/runs/51249023263/job/158303565443), [3.12](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/runs/51249023263/job/158303566043), [3.13](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/runs/51249023263/job/158303565827) | **289** full-suite tests per version | **22/22** per version |
+
+- **Desktop compatibility** covers PDF, DOCX and TXT extraction, DOCX and LaTeX editing, evidence checks, CLI workflows and analytics. macOS workers now [monitor peak resident memory](docs/INGESTION.md) during extraction and editing.
+- **Linux verification** includes native PDF checks with Poppler. Python 3.13 recorded **86% combined line and branch coverage** and passed Chromium dashboard, Docker restart and fresh wheel installation checks.
+- **Quality and packaging** passed the [dependency, type and source audits](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/runs/51249023002) and [package verification](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/runs/51249350597). The [22 synthetic cases](docs/BENCHMARKS.md) cover seven industries and include multilingual terms, negation and eligibility decisions.
+
 ## Quick start
 
-Use **Python 3.11–3.13** and Git. The [v0.3.0 prerelease](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/releases/tag/v0.3.0) includes a wheel, source archive, checksums and test reports. To run from source on macOS or Linux, use the following commands.
+Use Git and **Python 3.13** to follow the tested desktop setup. Clone `main` for the latest features. The [v0.3.0 prerelease](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/releases/tag/v0.3.0) predates the latest edits and compatibility fixes.
 
 ```sh
 git clone https://github.com/varakalavasanthroy-create/ResumeForge-ATS.git
 cd ResumeForge-ATS
-python3 -m venv .venv
+```
+
+**macOS and Linux**
+
+```sh
+python3.13 -m venv .venv
 . .venv/bin/activate
 python -m pip install -e .
 resumeforge serve
 ```
 
-On Windows, use `py -3.12 -m venv .venv` and `.\.venv\Scripts\Activate.ps1` in PowerShell for the two environment steps.
+**Windows PowerShell**
 
-**Keep the dashboard on loopback.** This single-user service stores jobs and career records in plaintext. Protect the `private/` directory, Docker volume and backups.
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .
+resumeforge serve
+```
 
-Open the [dashboard](http://127.0.0.1:8000) or [API docs](http://127.0.0.1:8000/docs). To try the example above, load `examples/resume.txt`, wait for extraction, then load `examples/optimization-jd.txt`. Paste the contents of `examples/evidence.json` into **Career evidence** and select **Start optimization**.
+Open the [dashboard](http://127.0.0.1:8000) or [API docs](http://127.0.0.1:8000/docs). To reproduce the example, load `examples/resume.txt`, then `examples/optimization-jd.txt`. In **Career evidence**, paste the contents of [`examples/evidence.json`](examples/evidence.json) into **Evidence records in JSON**. Select **Start optimization** and compare the two versions.
+
+> [!CAUTION]
+> Keep the dashboard on loopback. The single-user service stores jobs, source documents and career records in plaintext. Protect `private/`, the Docker volume and your backups.
+
+<details>
+<summary><strong>File formats and Poppler requirements</strong></summary>
+
+[Text extraction](docs/INGESTION.md) accepts native-text PDF, DOCX and UTF-8 TXT files up to 5 MB. Image-only documents need a separate OCR step. Standard dashboard jobs export TXT.
+
+- **PDF and DOCX on the CLI** default to strict preservation of the input bytes. Choose `--preserve-layout text` to export tailored text.
+- **Native PDF search** requires Poppler’s `pdftotext` and `pdftoppm` on your PATH. Use `--preserve-layout native` with [approved, equal-width replacements](docs/SOURCE_AND_PDF.md#automatic-native-search) in simple Courier-family PDFs of one to five pages. Unsupported layouts stop the edit.
+- **DOCX and LaTeX** require the original editable document or source. The [guided editor](docs/EDITING.md) verifies the text change. Review pagination and layout in your editor.
+
+</details>
 
 <details>
 <summary><strong>Docker and local storage</strong></summary>
@@ -58,15 +116,10 @@ Deleting inactive jobs or records from the dashboard does not securely erase cop
 
 *AI illustration of the [beam project](examples/evidence.json). The optimizer copies the project’s exact statement into the resume.*
 
-From the activated environment, use a fresh output directory for each new run.
+In a second terminal, activate the same environment and run these commands from the repository root. Choose a fresh output directory for each new search.
 
 ```sh
-resumeforge optimize \
-  --resume examples/resume.txt \
-  --jd examples/optimization-jd.txt \
-  --evidence examples/evidence.json \
-  --policy multiobjective \
-  --output private/demo
+resumeforge optimize --resume examples/resume.txt --jd examples/optimization-jd.txt --evidence examples/evidence.json --policy multiobjective --output private/demo
 ```
 
 Open `private/demo/` to inspect the result.
@@ -79,12 +132,7 @@ Open `private/demo/` to inspect the result.
 <summary><strong>Verify the result, inspect progress or export the baseline</strong></summary>
 
 ```sh
-resumeforge verify \
-  --resume examples/resume.txt \
-  --jd examples/optimization-jd.txt \
-  --evidence examples/evidence.json \
-  --policy multiobjective \
-  --output private/demo
+resumeforge verify --resume examples/resume.txt --jd examples/optimization-jd.txt --evidence examples/evidence.json --policy multiobjective --output private/demo
 
 resumeforge progress --checkpoint private/demo/checkpoint.sqlite
 ```
@@ -100,6 +148,14 @@ resumeforge analyze --resume examples/resume.txt --jd examples/jd.txt --manifest
 A missing answer stays `unknown`. The sample’s grade requirement fails because one reported GPA is below the stated minimum.
 
 </details>
+
+### Prepare a letter and interview questions
+
+```sh
+resumeforge prepare --jd examples/optimization-jd.txt --evidence examples/evidence.json --output private/preparation.json
+```
+
+This command reads the evidence ledger and job description only. In the sample, the letter includes the beam project. Python appears in the study plan because it is on the resume but absent from the ledger. Review the [draft and study prompts](docs/PREPARATION.md) before using them.
 
 ## Architecture
 
@@ -133,23 +189,15 @@ Adding a documented SQL project to `evidence.json` changes the inputs. Run `opti
 
 By default, the search uses seed 42 and tries up to five variants per round for at most 50 rounds. It makes no paid calls. It stops after five rounds without meaningful improvement or when it reaches another [search limit](docs/MULTIOBJECTIVE.md).
 
-<details>
-<summary><strong>Document formats, optional models and external scores</strong></summary>
+### Optional models and external scores
 
-| Area | Scope |
-| --- | --- |
-| [File extraction](docs/INGESTION.md) | The dashboard accepts up to 5 MB per file and exports TXT. Image-only documents require separate OCR. |
-| [Native PDF editing](docs/SOURCE_AND_PDF.md) | Strict mode retains PDF/DOCX bytes. Use `--preserve-layout native` for supported Courier edits with Poppler verification and rollback, or `--preserve-layout text` for TXT. |
-| [Guided editing](docs/EDITING.md) | Add self-attested claims, compare PDF pages side by side or replace one cited line in a supplied DOCX or LaTeX document. |
-| [Application preparation](docs/PREPARATION.md) | Generate a draft letter, interview questions and a study plan from scoped records. |
-| [Local models](docs/LOCAL_MODELS.md) | Optional Sentence Transformers and loopback Ollama offer suggestions using models you install. See [synthetic model checks](docs/LIVE_MODEL_VALIDATION.md). |
-| [Cloud models](docs/CLOUD_MODELS.md) | The OpenAI adapter defaults to zero calls, requires consent for the exact request and has mock-only test coverage. |
-| [External checkers](docs/EXTERNAL_CHECKERS.md) | Import receipts manually. Comparisons require the same provider, score label and unchanged job description. No live checker upload runs here. |
-| [Application history](docs/CAREER_DASHBOARD.md) | Record outcomes and review cohort counts, missing data and [observational statistics](docs/OUTCOME_ANALYTICS.md). |
-
-</details>
+- [Sentence Transformers and Ollama](docs/LOCAL_MODELS.md) use models you install. The optimizer can use an explicit local Sentence Transformers directory and weight. Similarity alone cannot verify a claim. [Local model test results](docs/LIVE_MODEL_VALIDATION.md)
+- The [OpenAI adapter](docs/CLOUD_MODELS.md) defaults to zero calls and requires consent for the exact request. Tests use mock responses.
+- [External checker results](docs/EXTERNAL_CHECKERS.md) come from manually imported receipts. Comparisons require the same provider, score label and unchanged job description.
 
 ## Development roadmap
+
+**Next milestone · Streamlit deployment.** Bring the resume comparison and evidence review workflow to a hosted Streamlit app, isolate each session’s documents and verify the deployed workflow with synthetic examples. The current dashboard runs locally with FastAPI.
 
 The [ten-stage record](docs/PRIORITY_DEVELOPMENT.md) and [issue tracker](ROADMAP.md) separate local features from external checks.
 
@@ -168,9 +216,10 @@ Use Python 3.13 for subprocess coverage and install Poppler for the PDF tests. I
 python -m pip install -e '.[dev,quality]'
 python -m pytest --cov=resumeforge
 ruff check .
+resumeforge benchmark --cases examples/industry_benchmarks.json
 ```
 
-[Verify](.github/workflows/tests.yml) also exercises the installed CLI, Chromium dashboard and Docker restart behavior. The [synthetic benchmarks](docs/BENCHMARKS.md) cover 22 cases across seven industries. See the [acceptance record](docs/PRIORITY_DEVELOPMENT.md) and [quality audit](.github/workflows/quality.yml).
+See the workflow definitions for [Linux verification](.github/workflows/tests.yml), [desktop compatibility](.github/workflows/desktop.yml), [quality audit](.github/workflows/quality.yml) and [package verification](.github/workflows/release.yml).
 
 **Use synthetic examples in [issues](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues) and [contributions](CONTRIBUTING.md).** Keep real resumes, job descriptions, receipts and keys private. Follow the [security policy](SECURITY.md) for sensitive reports.
 

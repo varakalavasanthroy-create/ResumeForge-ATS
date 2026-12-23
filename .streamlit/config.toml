@@ -1,0 +1,20 @@
+[server]
+enableStaticServing = false
+maxUploadSize = 5
+disconnectedSessionTTL = 60
+
+[browser]
+gatherUsageStats = false
+
+[client]
+showErrorDetails = "none"
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#087664"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f1f6f7"
+textColor = "#122b42"
+borderColor = "#d7e3e5"
+baseRadius = "large"

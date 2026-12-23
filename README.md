@@ -4,6 +4,7 @@
 
 <p align="center">
   <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/tests.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/tests.yml/badge.svg?branch=main&amp;event=push" alt="Linux tests, browser and Docker checks on main"></a>
+  <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/streamlit.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/streamlit.yml/badge.svg?branch=main&amp;event=push" alt="Streamlit comparison, downloads and session isolation on main"></a>
   <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/desktop.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/desktop.yml/badge.svg?branch=main&amp;event=push" alt="macOS and Windows compatibility on main"></a>
   <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/quality.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/quality.yml/badge.svg?branch=main&amp;event=push" alt="Quality and security audit on main"></a>
   <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/release.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/release.yml/badge.svg?branch=main&amp;event=workflow_run" alt="Package verification and release workflow on main"></a>
@@ -11,6 +12,7 @@
 
 <p align="center">
   <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="#streamlit-app">Streamlit app</a> ·
   <a href="#features">Features</a> ·
   <a href="#compatibility-and-test-results">Test results</a> ·
   <a href="#run-the-example">CLI example</a> ·
@@ -30,6 +32,43 @@ The [sample job](examples/optimization-jd.txt) asks for Python and finite elemen
 
 > [!IMPORTANT]
 > Coverage measures the share of recognized requirements that match. It cannot predict an employer’s ATS score or a hiring decision. Eligibility checks run separately. Review the original sources for accuracy and authenticity.
+
+## Streamlit app
+
+**Try the same comparison in three steps.** Choose **Try the example** and **Compare requirements**. Review the gaps, confirm the synthetic beam statement and select **Optimize resume**. Compare the exact addition with the original and download either version as UTF-8 text.
+
+| Compare | Optimize | Review |
+| --- | --- | --- |
+| Paste the job and paste or upload a TXT, DOCX or text-based PDF resume. Check the extracted text. | Enter up to five complete statements from one project. The search balances coverage, readability and brevity. | See which lines changed, which gaps remain and which eligibility conditions still need review. |
+
+> [!IMPORTANT]
+> The Streamlit server receives your inputs. Use synthetic or redacted examples on a hosted instance. For sensitive work, run locally. **Clear session** resets the form and results. The app uses in-memory checkpoints and browser-local downloads. It never opens the local dashboard’s job store. Statements are self-attested. For complete-file citations and layout-preserving edits, use the local tools below.
+
+### Run or redeploy Streamlit
+
+From the [cloned repository](#quick-start), activate a fresh Python 3.13 environment and run the following commands.
+
+```sh
+python -m pip install -r requirements.txt
+python -m streamlit run streamlit_app.py --server.address 127.0.0.1
+```
+
+Open [Streamlit on localhost](http://127.0.0.1:8501). The [browser check](scripts/streamlit_smoke.py) exercises two sessions and compares exact downloads with synthetic inputs.
+
+**Streamlit Community Cloud** · In [My apps](https://share.streamlit.io/), choose **Create app** and select `varakalavasanthroy-create/ResumeForge-ATS`, branch `main`, entry point `streamlit_app.py` and Python 3.13. Confirm the intended audience before deploying. No secrets, private data or model keys are needed. Pushing a reviewed change to the tracked branch updates the app. Use **Reboot** from the app menu if a clean restart is needed.
+
+<details>
+<summary><strong>Verify a local or deployed app</strong></summary>
+
+```sh
+python -m pip install "playwright>=1.50,<2"
+python -m playwright install chromium
+python scripts/streamlit_smoke.py
+```
+
+The local check starts and stops its own test server. To test an approved, publicly reachable deployment, append `--url` and the app’s HTTPS address to the last command. It uses clean browser contexts without saved credentials.
+
+</details>
 
 ## Features
 
@@ -165,6 +204,7 @@ The [command line](resumeforge/cli.py) calls the same Python optimizer as the [d
 
 | Component | What happens during a run |
 | --- | --- |
+| [Streamlit](streamlit_app.py) | Each session calls the optimizer directly with a fresh in-memory SQLite connection. The browser creates the download from the selected text. |
 | [Evidence checks](resumeforge/provenance.py) | The verifier checks source hashes, scope and exact lines. [Register complete files](docs/SOURCES.md) for stricter checks. |
 | [Candidate search](resumeforge/optimizer.py) | The optimizer rebuilds each candidate from the original resume and exact claims, then compares it with the same job description. |
 | [Multi-objective ranking](resumeforge/multiobjective.py) | The search tracks a Pareto frontier across coverage, readability, brevity and optional [semantic similarity](docs/LOCAL_MODELS.md). A new version must improve the weighted score without losing coverage. |
@@ -197,7 +237,7 @@ By default, the search uses seed 42 and tries up to five variants per round for 
 
 ## Development roadmap
 
-**Next milestone · Streamlit deployment.** Bring the resume comparison and evidence review workflow to a hosted Streamlit app, isolate each session’s documents and verify the deployed workflow with synthetic examples. The current dashboard runs locally with FastAPI.
+**Streamlit deployment** · The [Streamlit app](#streamlit-app) supports comparison, evidence review and text downloads. The next milestone is to verify this workflow and session isolation at the hosted HTTPS address.
 
 The [ten-stage record](docs/PRIORITY_DEVELOPMENT.md) and [issue tracker](ROADMAP.md) separate local features from external checks.
 

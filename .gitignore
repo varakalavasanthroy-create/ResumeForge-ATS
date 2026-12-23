@@ -16,3 +16,5 @@ dist/
 .coverage.*
 htmlcov/
 artifacts/
+
+.streamlit/secrets.toml

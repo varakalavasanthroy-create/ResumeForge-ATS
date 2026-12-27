@@ -1,0 +1,85 @@
+name: Streamlit Pages
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test the static Streamlit site
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: pages/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: npm ci --prefix pages --ignore-scripts --no-audit --no-fund
+      - run: python pages/build.py
+      - run: python -m pip install 'playwright>=1.50,<2'
+      - run: python -m playwright install --with-deps chromium
+      - name: Exercise two fresh browser sessions on the project subpath
+        run: python scripts/streamlit_smoke.py --pages
+      - name: Report pending owner configuration
+        if: github.event_name == 'push' && !github.event.repository.has_pages
+        run: |
+          echo "::warning::Site tested but unpublished. Select GitHub Actions in Settings > Pages and run this workflow on main."
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: dist/pages
+
+  deploy:
+    name: Publish to GitHub Pages
+    needs: build
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.event.repository.has_pages))
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+
+  verify:
+    name: Check live HTTPS access without signing in
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install 'playwright>=1.50,<2'
+      - run: python -m playwright install --with-deps chromium
+      - env:
+          SITE_URL: ${{ needs.deploy.outputs.url }}
+        run: |
+          [[ "$SITE_URL" == https://* ]]
+          python scripts/streamlit_smoke.py --pages --url "${SITE_URL%/}/"

@@ -1,0 +1,9 @@
+{
+  "name": "resumeforge-pages",
+  "private": true,
+  "description": "Browser runtime for ResumeForge on GitHub Pages",
+  "dependencies": {
+    "@stlite/browser": "1.16.0",
+    "pyodide": "314.0.8"
+  }
+}

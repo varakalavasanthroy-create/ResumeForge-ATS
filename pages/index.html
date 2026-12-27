@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'self' blob: data:; img-src 'self' blob: data:; font-src 'self' data:; script-src 'self' 'wasm-unsafe-eval' blob: data:; style-src 'self' 'unsafe-inline'; worker-src 'self' blob: data:">
+  <title>ResumeForge ATS</title>
+  <meta name="description" content="Compare a resume with a job description in this browser. Review evidence, refine your draft and download plain text.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./stlite/stlite.css">
+  <style>
+    body { margin: 0; color: #122b42; font: 1rem/1.5 system-ui, sans-serif; }
+    .loading { max-width: 38rem; margin: 12vh auto; padding: 1.5rem; }
+    .loading h1 { color: #087664; font-size: 1.7rem; }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <main class="loading" role="status">
+      <h1>ResumeForge ATS</h1>
+      <p>Loading Streamlit in your browser. The first visit downloads the Python runtime.</p>
+      <p>Your resume stays in this tab.</p>
+      <noscript>Enable JavaScript and WebAssembly to start ResumeForge.</noscript>
+    </main>
+  </div>
+  <script type="module" src="./launch.js"></script>
+</body>
+</html>

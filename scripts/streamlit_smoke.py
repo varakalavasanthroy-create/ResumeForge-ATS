@@ -8,7 +8,9 @@ import sys
 import tempfile
 import time
 from contextlib import contextmanager
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 from urllib.error import URLError
 from urllib.request import ProxyHandler, build_opener
 
@@ -48,15 +50,47 @@ def local_app():
             server.wait(timeout=15)
 
 
+@contextmanager
+def pages_app():
+    """Serve just the built site, including GitHub Pages' project subpath."""
+    site = Path("dist/pages").resolve(strict=True)
+    prefix = "/ResumeForge-ATS/"
+
+    class SiteHandler(SimpleHTTPRequestHandler):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, directory=site, **kwargs)
+
+        def send_head(self):
+            if not self.path.startswith(prefix):
+                self.send_error(404)
+                return None
+            self.path = self.path[len(prefix) - 1:]
+            return super().send_head()
+
+        def log_request(self, code="-", size="-"):
+            if int(code) >= 400:
+                super().log_request(code, size)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), SiteHandler) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}{prefix}"
+        finally:
+            server.shutdown()
+            thread.join()
+
+
 def button(app, label):
     return app.get_by_role("button", name=label, exact=True)
 
 
 def open_app(context, url):
     page = context.new_page()
+    page.set_default_timeout(60000)
     page.goto(url, wait_until="domcontentloaded", timeout=90000)
     # Community Cloud may embed the app inside the hosting page.
-    for _ in range(180):
+    for _ in range(480):
         for frame in page.frames:
             if button(frame, "Try the example").is_visible():
                 return frame
@@ -78,12 +112,26 @@ def compare(app):
     expect(app.get_by_text("Review the match", exact=True)).to_be_visible()
 
 
-def check(url):
-    expect.set_options(timeout=20000)
+def check(url, pages=False):
+    expect.set_options(timeout=90000 if pages else 20000)
+    unexpected = []
+
+    def check_asset(request):
+        if request.url.startswith(("blob:", "data:")):
+            return
+        if (request.method != "GET" or not request.url.startswith(url)
+                or "?" in request.url or request.post_data_buffer):
+            unexpected.append((request.method, request.resource_type))
+
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.getenv("RF_TEST_CHROMIUM"))
         first = browser.new_context()
         second = browser.new_context(viewport={"width": 390, "height": 844})
+        if pages:
+            assert url.endswith("/")
+            for session in (first, second):
+                session.on("request", check_asset)
+                session.on("page", lambda p: p.on("websocket", lambda ws: unexpected.append("ws")))
         a = open_app(first, url)
         button(a, "Try the example").click()
         expect(a.get_by_label("Resume", exact=True)).to_have_value(
@@ -151,6 +199,7 @@ def check(url):
         first.close()
         second.close()
         browser.close()
+        assert not unexpected, f"Unexpected network traffic on static site: {unexpected}"
     print("Passed comparison, confirmation, upload rejection, isolated sessions, "
           "four exact downloads, reset and editing.")
 
@@ -158,9 +207,14 @@ def check(url):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", help="Already running app, e.g. its Streamlit HTTPS URL")
+    parser.add_argument("--pages", action="store_true",
+                        help="Verify dist/pages or a public Pages URL ending in '/'")
     args = parser.parse_args()
     if args.url:
-        check(args.url)
+        check(args.url, pages=args.pages)
+    elif args.pages:
+        with pages_app() as address:
+            check(address, pages=True)
     else:
         with local_app() as address:
             check(address)

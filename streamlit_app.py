@@ -1,12 +1,14 @@
-"""Session-only Streamlit interface. Run from the repository root."""
+"""Session-only Streamlit interface for Python and browser-based deployments."""
 
+import sys
 from pathlib import Path
 
 import streamlit as st
 
-from resumeforge.ingestion import extract_bytes
+from resumeforge.ingestion import extract_bytes, parse
 from resumeforge.optimizer import Config, metrics, optimize, requirements, verify
 
+IN_BROWSER = sys.platform == "emscripten"
 RESUME_LIMIT = 16_000
 JOB_LIMIT = 6_000
 MAX_REQUIREMENTS = 32
@@ -58,6 +60,17 @@ def load_example():
     state.claims = "Performed finite element analysis of a demonstration beam."
 
 
+def extract_upload(data, suffix):
+    if not IN_BROWSER:
+        return extract_bytes(data, "resume" + suffix)
+    # The page uses a dedicated, non-shared WebAssembly worker. It has no
+    # subprocesses or access to the server file system. Keep parse()'s limits.
+    try:
+        return parse(data, suffix)
+    except Exception:  # noqa: BLE001 - avoid exposing private parser diagnostics.
+        raise ValueError("The document could not be read in this browser") from None
+
+
 def read_upload(key):
     state.pop("notice", None)
     file = state[key]
@@ -65,7 +78,7 @@ def read_upload(key):
         return
     state.resume = ""
     try:
-        report = extract_bytes(file.getvalue(), "resume" + Path(file.name).suffix.lower())
+        report = extract_upload(file.getvalue(), Path(file.name).suffix.lower())
     except (OSError, ValueError):
         state.notice = "Couldn’t extract this file. Try a text-based file or paste the text."
         return
@@ -115,12 +128,16 @@ def draft(facts):
 def documents():
     st.subheader("Compare your resume")
     st.write("Find the skills you already cover and see what evidence could close a gap.")
-    st.caption("This server processes your text and files. Remove personal details or run locally. "
-               "No external scoring or AI services are called.")
+    if IN_BROWSER:
+        st.caption("Your documents stay in this tab. Clear the session when you finish. "
+                   "Refreshing the page starts a new comparison.")
+    else:
+        st.caption("This server processes your text and files. Remove personal details or run locally. "
+                   "No external scoring or AI services are called.")
     st.button("Try the example", icon=":material/science:", on_click=load_example)
     file_key = f"file-{state.get('revision', 0)}"
     st.file_uploader("Import a resume or paste below", type=["txt", "pdf", "docx"],
-                     key=file_key, on_change=read_upload, args=(file_key,),
+                     key=file_key, on_change=read_upload, args=(file_key,), max_upload_size=5,
                      help="Up to 5 MB. Review extracted text carefully. Layout is not retained.")
     if state.get("notice"):
         st.info(state.notice)

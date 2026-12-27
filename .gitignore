@@ -18,3 +18,5 @@ htmlcov/
 artifacts/
 
 .streamlit/secrets.toml
+
+pages/node_modules/

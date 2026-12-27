@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/tests.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/tests.yml/badge.svg?branch=main&amp;event=push" alt="Linux tests, browser and Docker checks on main"></a>
   <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/streamlit.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/streamlit.yml/badge.svg?branch=main&amp;event=push" alt="Streamlit comparison, downloads and session isolation on main"></a>
+  <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/pages.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/pages.yml/badge.svg?branch=main&amp;event=push" alt="Browser build and checks for GitHub Pages on main"></a>
   <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/desktop.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/desktop.yml/badge.svg?branch=main&amp;event=push" alt="macOS and Windows compatibility on main"></a>
   <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/quality.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/quality.yml/badge.svg?branch=main&amp;event=push" alt="Quality and security audit on main"></a>
   <a href="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/release.yml?query=branch%3Amain"><img src="https://github.com/varakalavasanthroy-create/ResumeForge-ATS/actions/workflows/release.yml/badge.svg?branch=main&amp;event=workflow_run" alt="Package verification and release workflow on main"></a>
@@ -42,11 +43,15 @@ The [sample job](examples/optimization-jd.txt) asks for Python and finite elemen
 | Paste the job and paste or upload a TXT, DOCX or text-based PDF resume. Check the extracted text. | Enter up to five complete statements from one project. The search balances coverage, readability and brevity. | See which lines changed, which gaps remain and which eligibility conditions still need review. |
 
 > [!IMPORTANT]
-> The Streamlit server receives your inputs. Use synthetic or redacted examples on a hosted instance. For sensitive work, run locally. **Clear session** resets the form and results. The app uses in-memory checkpoints and browser-local downloads. It never opens the local dashboard’s job store. Statements are self-attested. For complete-file citations and layout-preserving edits, use the local tools below.
+> **Where your documents go** depends on how you start the app. With [stlite](https://github.com/whitphx/stlite), Python runs in your browser tab. The first visit downloads the runtime and packages. Refreshing the page starts over. With a Streamlit server, that server receives the inputs. Use a local server for sensitive work.
+>
+> Both versions keep checkpoints in memory and create downloads in your browser. **Clear session** resets the form and results. Neither version opens the local dashboard’s job store. You confirm your own statements. Use the local tools below for full-file citations and layout-preserving edits.
 
 ### Run or redeploy Streamlit
 
-From the [cloned repository](#quick-start), activate a fresh Python 3.13 environment and run the following commands.
+**GitHub Pages** · The [Pages workflow](.github/workflows/pages.yml) builds the same Streamlit interface for visitors without an account. The repository owner selects **Settings → Pages → Build and deployment → Source → GitHub Actions** once. Choose **Actions → Streamlit Pages → Run workflow → main** to publish or retry. When Pages is enabled, pushes to `main` rebuild and publish automatically. Check the workflow’s final job for the signed-out HTTPS test.
+
+**Local server** · From the [cloned repository](#quick-start), activate a fresh Python 3.13 environment and run the following commands.
 
 ```sh
 python -m pip install -r requirements.txt
@@ -54,8 +59,6 @@ python -m streamlit run streamlit_app.py --server.address 127.0.0.1
 ```
 
 Open [Streamlit on localhost](http://127.0.0.1:8501). The [browser check](scripts/streamlit_smoke.py) exercises two sessions and compares exact downloads with synthetic inputs.
-
-**Streamlit Community Cloud** · In [My apps](https://share.streamlit.io/), choose **Create app** and select `varakalavasanthroy-create/ResumeForge-ATS`, branch `main`, entry point `streamlit_app.py` and Python 3.13. Confirm the intended audience before deploying. No secrets, private data or model keys are needed. Pushing a reviewed change to the tracked branch updates the app. Use **Reboot** from the app menu if a clean restart is needed.
 
 <details>
 <summary><strong>Verify a local or deployed app</strong></summary>
@@ -66,7 +69,15 @@ python -m playwright install chromium
 python scripts/streamlit_smoke.py
 ```
 
-The local check starts and stops its own test server. To test an approved, publicly reachable deployment, append `--url` and the app’s HTTPS address to the last command. It uses clean browser contexts without saved credentials.
+That command starts and stops a local Streamlit server. To test the browser build with Python 3.13 and Node.js 22, run these additional commands from the repository root.
+
+```sh
+npm ci --prefix pages --ignore-scripts
+python pages/build.py
+python scripts/streamlit_smoke.py --pages
+```
+
+The [builder](pages/build.py) copies a fixed list of source files and synthetic examples into `dist/pages` with the browser runtime. Publish only that directory. To verify a deployed site, append `--url` and its full HTTPS address ending in `/` to the final command. The check uses synthetic documents in two fresh browser contexts, verifies exact download contents and flags traffic outside the static site.
 
 </details>
 
@@ -237,7 +248,7 @@ By default, the search uses seed 42 and tries up to five variants per round for 
 
 ## Development roadmap
 
-**Streamlit deployment** · The [Streamlit app](#streamlit-app) supports comparison, evidence review and text downloads. The next milestone is to verify this workflow and session isolation at the hosted HTTPS address.
+**Streamlit deployment** · The [Streamlit app](#streamlit-app) supports comparison, evidence review and text downloads. The [Pages workflow](.github/workflows/pages.yml) checks these steps and session isolation before publication and again at the deployed address.
 
 The [ten-stage record](docs/PRIORITY_DEVELOPMENT.md) and [issue tracker](ROADMAP.md) separate local features from external checks.
 
@@ -259,7 +270,7 @@ ruff check .
 resumeforge benchmark --cases examples/industry_benchmarks.json
 ```
 
-See the workflow definitions for [Linux verification](.github/workflows/tests.yml), [desktop compatibility](.github/workflows/desktop.yml), [quality audit](.github/workflows/quality.yml) and [package verification](.github/workflows/release.yml).
+See the workflow definitions for [GitHub Pages](.github/workflows/pages.yml), [Streamlit](.github/workflows/streamlit.yml), [Linux verification](.github/workflows/tests.yml), [desktop compatibility](.github/workflows/desktop.yml), [quality audit](.github/workflows/quality.yml) and [package verification](.github/workflows/release.yml).
 
 **Use synthetic examples in [issues](https://github.com/varakalavasanthroy-create/ResumeForge-ATS/issues) and [contributions](CONTRIBUTING.md).** Keep real resumes, job descriptions, receipts and keys private. Follow the [security policy](SECURITY.md) for sensitive reports.
 

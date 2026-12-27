@@ -56,6 +56,7 @@ def reviewed_locations(payload):
                 or (item["type"], item["reason"]) not in {
                     ("Basic Auth Credentials", "synthetic_rejected_basic_auth"),
                     ("Hex High Entropy String", "public_sha256_or_revision"),
+                    ("Base64 High Entropy String", "public_npm_sha512_integrity"),
                 }):
             raise ValueError("Invalid reviewed-secret location")
         if run(["git", "cat-file", "-t", item["blob"]]).stdout.strip() != "blob":

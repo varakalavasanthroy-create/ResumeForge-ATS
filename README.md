@@ -12,7 +12,8 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start"><strong>Quick start</strong></a> ·
+  <a href="https://varakalavasanthroy-create.github.io/ResumeForge-ATS/"><strong>Open ResumeForge ATS ↗</strong></a> ·
+  <a href="#quick-start">Quick start</a> ·
   <a href="#streamlit-app">Streamlit app</a> ·
   <a href="#features">Features</a> ·
   <a href="#compatibility-and-test-results">Test results</a> ·
@@ -36,6 +37,8 @@ The [sample job](examples/optimization-jd.txt) asks for Python and finite elemen
 
 ## Streamlit app
 
+**[Launch the browser app](https://varakalavasanthroy-create.github.io/ResumeForge-ATS/)** · No sign-in required. Your resume and job description stay in this tab. Download the version you want to keep before refreshing.
+
 **Try the same comparison in three steps.** Choose **Try the example** and **Compare requirements**. Review the gaps, confirm the synthetic beam statement and select **Optimize resume**. Compare the exact addition with the original and download either version as UTF-8 text.
 
 | Compare | Optimize | Review |
@@ -43,7 +46,7 @@ The [sample job](examples/optimization-jd.txt) asks for Python and finite elemen
 | Paste the job and paste or upload a TXT, DOCX or text-based PDF resume. Check the extracted text. | Enter up to five complete statements from one project. The search balances coverage, readability and brevity. | See which lines changed, which gaps remain and which eligibility conditions still need review. |
 
 > [!IMPORTANT]
-> **Where your documents go** depends on how you start the app. With [stlite](https://github.com/whitphx/stlite), Python runs in your browser tab. The first visit downloads the runtime and packages. Refreshing the page starts over. With a Streamlit server, that server receives the inputs. Use a local server for sensitive work.
+> **Browser and server privacy** · The GitHub Pages app uses [stlite](https://github.com/whitphx/stlite) to run Python in your browser. The first visit downloads the runtime and packages. If you run the server version, the Streamlit server receives your inputs. Use a local server for sensitive work.
 >
 > Both versions keep checkpoints in memory and create downloads in your browser. **Clear session** resets the form and results. Neither version opens the local dashboard’s job store. You confirm your own statements. Use the local tools below for full-file citations and layout-preserving edits.
 
@@ -77,7 +80,11 @@ python pages/build.py
 python scripts/streamlit_smoke.py --pages
 ```
 
-The [builder](pages/build.py) copies a fixed list of source files and synthetic examples into `dist/pages` with the browser runtime. Publish only that directory. To verify a deployed site, append `--url` and its full HTTPS address ending in `/` to the final command. The check uses synthetic documents in two fresh browser contexts, verifies exact download contents and flags traffic outside the static site.
+The [builder](pages/build.py) copies a fixed list of source files and synthetic examples into `dist/pages` with the browser runtime. Publish only that directory. To check the live app without signing in, run the following command. It uses synthetic documents in two fresh browser contexts, verifies exact download contents and flags traffic outside the static site.
+
+```sh
+python scripts/streamlit_smoke.py --pages --url https://varakalavasanthroy-create.github.io/ResumeForge-ATS/
+```
 
 </details>
 
